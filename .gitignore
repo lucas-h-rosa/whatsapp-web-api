@@ -1,0 +1,29 @@
+# Logs
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+
+# Dependências
+node_modules/
+
+# Ambiente
+.env
+.env.*
+!.env.example
+
+# Build / cache
+.wwebjs_cache/
+session/
+dist/
+build/
+tmp/
+temp/
+coverage/
+.nyc_output/
+
+# SO/IDE
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
