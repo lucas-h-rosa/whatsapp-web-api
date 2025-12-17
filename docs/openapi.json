@@ -1,0 +1,81 @@
+{
+  "openapi": "3.0.3",
+  "info": {
+    "title": "WhatsApp Web.js API",
+    "version": "0.1.0",
+    "description": "REST + WebSocket API for WhatsApp automation built on top of whatsapp-web.js."
+  },
+  "servers": [
+    { "url": "http://localhost:{port}", "variables": { "port": { "default": "5555" } } }
+  ],
+  "tags": [
+    { "name": "Session", "description": "Connection lifecycle: QR code, status, start/stop/reconnect" },
+    { "name": "Messages", "description": "Sending, editing and querying messages" }
+  ],
+  "components": {
+    "securitySchemes": {
+      "ApiKeyAuth": { "type": "apiKey", "in": "header", "name": "x-api-key" }
+    },
+    "schemas": {
+      "StatusResponse": {
+        "type": "object",
+        "properties": {
+          "status": { "type": "string", "enum": ["connected", "connecting", "waiting", "disconnected"] },
+          "number": { "type": "string", "nullable": true },
+          "state": { "type": "string" }
+        }
+      },
+      "ErrorResponse": {
+        "type": "object",
+        "properties": {
+          "status": { "type": "string", "example": "error" },
+          "message": { "type": "string" }
+        }
+      }
+    }
+  },
+  "paths": {
+    "/api/status": {
+      "get": {
+        "summary": "Get connection status",
+        "tags": ["Session"],
+        "security": [{ "ApiKeyAuth": [] }],
+        "responses": { "200": { "description": "OK", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/StatusResponse" } } } } }
+      }
+    },
+    "/api/qr": {
+      "get": {
+        "summary": "Get current QR code as PNG",
+        "tags": ["Session"],
+        "security": [{ "ApiKeyAuth": [] }],
+        "responses": { "200": { "description": "PNG image or JSON while not available" } }
+      }
+    },
+    "/api/messages/send": {
+      "post": {
+        "summary": "Send a text message",
+        "tags": ["Messages"],
+        "security": [{ "ApiKeyAuth": [] }],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["recipients"],
+                "properties": {
+                  "recipients": { "type": "string" },
+                  "message": { "type": "string" }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": { "description": "OK" },
+          "400": { "description": "Invalid request", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ErrorResponse" } } } }
+        }
+      }
+    }
+  }
+}
