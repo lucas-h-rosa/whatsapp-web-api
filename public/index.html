@@ -4,48 +4,613 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>WhatsApp API</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 <style>
   * { margin: 0; padding: 0; box-sizing: border-box; }
-  body { font-family: Arial, sans-serif; background: #FBF7F1; color: #000; padding: 2rem; }
-  .card { background: #fff; border: 1px solid rgba(0,0,0,0.1); border-radius: 8px; padding: 1.5rem; max-width: 480px; margin: 0 auto; }
-  label { font-size: 12px; font-weight: 600; display: block; margin-bottom: 0.3rem; }
-  input, textarea { width: 100%; padding: 0.6rem; margin-bottom: 1rem; border: 1px solid #ccc; border-radius: 6px; }
-  button { padding: 0.7rem 1.2rem; border: none; border-radius: 6px; background: #204A6F; color: #fff; cursor: pointer; }
-  #status { margin-bottom: 1rem; font-weight: 600; }
+  html, body { height: 100%; font-family: 'Inter', Arial, sans-serif; }
+  ::-webkit-scrollbar { width: 6px; }
+  ::-webkit-scrollbar-track { background: transparent; }
+  @keyframes wa-spin { to { transform: rotate(360deg); } }
+
+  :root {
+    --bg: #FBF7F1; --surface: #FFFFFF; --text: #000000; --text-muted: #616B75;
+    --brand: #204A6F; --on-brand: #FFFFFF; --border: rgba(0,0,0,0.10); --border-strong: rgba(0,0,0,0.18);
+    --brand-tint: rgba(32,74,111,0.10);
+    --success: #2F7A54; --success-bg: #E4EFE8; --warning: #8A6A10; --warning-bg: #F2E9D0;
+    --danger: #A32B3C; --danger-bg: #F6E2E5;
+    --msg-success-text: #065F46; --msg-error-text: #7F1D1D; --msg-warning-text: #78350F;
+  }
+  [data-wa-theme="dark"] {
+    --bg: #000000; --surface: #12161A; --text: #FBF7F1; --text-muted: #8A939C;
+    --brand: #5C9DD6; --on-brand: #000000; --border: rgba(255,255,255,0.12); --border-strong: rgba(255,255,255,0.22);
+    --brand-tint: rgba(92,157,214,0.16);
+    --success: #7FC5A0; --success-bg: #16301F; --warning: #E0B24E; --warning-bg: #322609;
+    --danger: #E0808F; --danger-bg: #33161C;
+    --msg-success-text: var(--success); --msg-error-text: var(--danger); --msg-warning-text: var(--warning);
+  }
+
+  body { background: var(--bg); color: var(--text); transition: background 0.2s, color 0.2s; }
+
+  .wa-file-input::file-selector-button {
+    border: none; border-radius: 6px; padding: 0.5rem 0.9rem; margin-right: 0.9rem;
+    background: #eef1f4; color: #204A6F; font-weight: 600; cursor: pointer; font-family: inherit;
+  }
+  [data-wa-theme="dark"] .wa-file-input::file-selector-button { background: #1f2a44; color: #5C9DD6; }
+
+  .wa-header { background: var(--surface); border-bottom: 1px solid var(--border); padding: 1rem 2rem; }
+  .wa-header-inner { max-width: 1200px; margin: 0 auto; display: flex; align-items: center; justify-content: space-between; gap: 1rem; }
+  .wa-title { font-size: 20px; font-weight: 800; letter-spacing: -0.2px; }
+  .wa-subtitle { font-size: 12px; color: var(--text-muted); margin-top: 0.2rem; font-weight: 500; }
+  .wa-theme-btn {
+    border: 1px solid var(--border); background: var(--surface); color: var(--text); border-radius: 999px;
+    padding: 0.5rem 1.1rem; font-weight: 600; font-size: 12px; letter-spacing: 0.3px; cursor: pointer;
+    display: inline-flex; align-items: center; gap: 0.5rem;
+  }
+
+  .wa-content {
+    max-width: 1200px; margin: 0 auto; padding: 1.75rem 2rem 3rem;
+    display: grid; grid-template-columns: minmax(0,1.15fr) minmax(0,0.85fr); gap: 1.5rem; align-items: start;
+  }
+  @media (max-width: 800px) { .wa-content { grid-template-columns: 1fr; } }
+
+  .wa-card { background: var(--surface); border: 1px solid var(--border); border-radius: 8px; box-shadow: 0 1px 3px rgba(0,0,0,0.06); }
+  .wa-form-card { padding: 1.5rem; }
+  .wa-form-title {
+    font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.5px; color: var(--text-muted);
+    padding-bottom: 0.9rem; margin-bottom: 1.2rem; border-bottom: 1px solid var(--border);
+  }
+  form { display: flex; flex-direction: column; gap: 1.1rem; }
+  label.wa-label {
+    font-size: 10px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.3px; color: var(--brand);
+    display: block; margin-bottom: 0.35rem;
+  }
+  .wa-input, .wa-textarea {
+    width: 100%; padding: 0.65rem 0.8rem; border: 1px solid var(--border); border-radius: 6px; font-size: 14px;
+    background: var(--surface); color: var(--text); font-family: inherit;
+  }
+  .wa-textarea { min-height: 110px; resize: none; }
+  .wa-file { width: 100%; padding: 0.55rem 0.6rem; border: 1px solid var(--border); border-radius: 6px; font-size: 13px; background: var(--surface); color: var(--text); }
+  .wa-file-list { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-top: 0.6rem; }
+  .wa-file-chip {
+    display: inline-flex; align-items: center; gap: 0.5rem; padding: 0.3rem 0.65rem; border-radius: 999px;
+    border: 1px solid var(--border); background: var(--brand-tint); font-size: 12px; color: var(--text);
+  }
+  .wa-file-chip span.name { max-width: 160px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .wa-file-chip span.size { color: var(--text-muted); font-size: 11px; }
+  .wa-file-chip button {
+    border: none; background: transparent; color: var(--danger); font-weight: 700; cursor: pointer;
+    padding: 0; line-height: 1; font-size: 14px;
+  }
+  .wa-submit {
+    padding: 0.8rem 1.2rem; border: none; border-radius: 6px; font-weight: 600; font-size: 13px;
+    text-transform: uppercase; letter-spacing: 0.4px; cursor: pointer; background: var(--brand); color: var(--on-brand);
+  }
+  .wa-submit:disabled { background: var(--text-muted); cursor: default; }
+
+  .wa-status-card { padding: 1.75rem 1.5rem; text-align: center; }
+  .wa-status-label { font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.6px; color: var(--text-muted); margin-bottom: 1.6rem; }
+  .wa-status-ring {
+    width: 88px; height: 88px; border-radius: 50%; margin: 0 auto 1.3rem; display: flex; align-items: center; justify-content: center;
+    border: 3px solid var(--border); background: var(--surface);
+  }
+  .wa-spinner { width: 34px; height: 34px; border-radius: 50%; border: 3px solid var(--border); border-top-color: var(--warning); animation: wa-spin 0.8s linear infinite; }
+  .wa-status-title { font-size: 22px; font-weight: 700; letter-spacing: -0.3px; margin-bottom: 0.4rem; }
+  .wa-status-number { font-size: 14px; color: var(--text-muted); min-height: 20px; margin-bottom: 1.4rem; font-weight: 500; }
+  .wa-btn-block {
+    width: 100%; padding: 0.85rem; border: none; border-radius: 6px; font-weight: 600; font-size: 13px;
+    text-transform: uppercase; letter-spacing: 0.4px; cursor: pointer;
+  }
+  .wa-btn-danger { background: var(--danger); color: #FFFFFF; }
+  .wa-btn-brand { background: var(--brand); color: var(--on-brand); }
+  .wa-btn-outline {
+    width: 100%; padding: 0.85rem; border: 1px solid var(--border-strong); border-radius: 6px; font-weight: 600;
+    font-size: 13px; text-transform: uppercase; letter-spacing: 0.4px; cursor: pointer; background: var(--surface); color: var(--brand);
+  }
+  .wa-sidebar { display: flex; flex-direction: column; gap: 1rem; }
+
+  .wa-modal-overlay {
+    position: fixed; inset: 0; background: rgba(0,0,0,0.55); z-index: 4000; display: none;
+    align-items: center; justify-content: center; padding: 1.5rem;
+  }
+  .wa-modal-overlay.open { display: flex; }
+  .wa-modal { background: var(--surface); border-radius: 8px; width: 100%; max-width: 420px; overflow: hidden; }
+  .wa-modal-header {
+    padding: 1.1rem 1.4rem; display: flex; align-items: center; justify-content: space-between; border-bottom: 1px solid var(--border);
+  }
+  .wa-modal-header.brand { background: var(--brand); color: var(--on-brand); border-bottom: none; }
+  .wa-modal-header span { font-weight: 700; font-size: 15px; }
+  .wa-modal-close { background: none; border: none; font-size: 20px; cursor: pointer; line-height: 1; color: inherit; }
+  .wa-modal-body { padding: 1.6rem; text-align: center; }
+  .wa-modal-body.left { text-align: left; padding: 1.5rem 1.4rem; }
+  .wa-modal-footer { padding: 1rem 1.4rem; background: var(--surface); display: flex; justify-content: flex-end; gap: 0.7rem; }
+  .wa-modal-btn {
+    padding: 0.6rem 1.2rem; border-radius: 6px; font-weight: 600; font-size: 12px; cursor: pointer;
+  }
+  .wa-modal-btn.ghost { border: 1px solid var(--border); background: var(--surface); color: var(--text); }
+  .wa-modal-btn.solid { border: none; background: var(--brand); color: var(--on-brand); }
+  .wa-modal-btn.danger { border: none; background: var(--danger); color: #FFFFFF; }
+  .wa-qr-img { max-width: 280px; width: 100%; height: auto; border-radius: 6px; display: block; margin: 0 auto; }
+  .wa-hint { padding: 0.9rem 1rem; border-radius: 6px; font-size: 13px; background: var(--warning-bg); color: var(--warning); margin-bottom: 1rem; }
+  .wa-alert {
+    padding: 0.9rem 1rem; border-radius: 6px; font-size: 14px; border-left: 3px solid; margin: 0;
+  }
 </style>
 </head>
 <body>
-  <div class="card">
-    <h2>WhatsApp API</h2>
-    <p id="status">Carregando status...</p>
-    <form id="message-form">
-      <label>Destinatários</label>
-      <input type="text" id="recipients" required>
-      <label>Mensagem</label>
-      <textarea id="message"></textarea>
-      <button type="submit">Enviar mensagem</button>
-    </form>
+
+<div id="app" data-wa-theme="light">
+
+  <div class="wa-header">
+    <div class="wa-header-inner">
+      <div>
+        <div class="wa-title">WhatsApp API</div>
+        <div class="wa-subtitle">Dashboard da API para conexão ao WhatsApp Web e envio de mensagens</div>
+      </div>
+      <button type="button" id="theme-toggle" class="wa-theme-btn">
+        <span id="theme-icon">🌙</span>
+        <span id="theme-label">Modo escuro</span>
+      </button>
+    </div>
   </div>
+
+  <div class="wa-content">
+    <div class="wa-card wa-form-card">
+      <div class="wa-form-title">Estrutura da mensagem</div>
+      <form id="message-form">
+        <div>
+          <label class="wa-label">Destinatários</label>
+          <input type="text" id="recipients" class="wa-input" placeholder="Nome do destinatário..." required>
+        </div>
+        <div>
+          <label class="wa-label">Mensagem</label>
+          <textarea id="message" class="wa-textarea" placeholder="Digite sua mensagem aqui..."></textarea>
+        </div>
+        <div>
+          <label class="wa-label">Anexar arquivo (opcional)</label>
+          <input type="file" id="file-input" multiple class="wa-file wa-file-input">
+          <div id="file-list" class="wa-file-list"></div>
+        </div>
+        <button type="submit" id="submit-btn" class="wa-submit">Enviar mensagem</button>
+      </form>
+    </div>
+
+    <div class="wa-sidebar">
+      <div class="wa-card wa-status-card">
+        <div class="wa-status-label">Status da conexão</div>
+        <div id="status-ring" class="wa-status-ring">
+          <div id="status-icon"></div>
+        </div>
+        <div id="status-title" class="wa-status-title">Carregando...</div>
+        <div id="status-number" class="wa-status-number"></div>
+        <button id="connect-btn" class="wa-btn-block wa-btn-brand" style="display:none;">Conectar</button>
+        <button id="disconnect-btn" class="wa-btn-block wa-btn-danger" style="display:none;">Desconectar</button>
+      </div>
+      <button id="clear-connections-btn" class="wa-btn-outline">Limpar conexões</button>
+    </div>
+  </div>
+
+  <!-- MODAL QR -->
+  <div id="qr-modal" class="wa-modal-overlay">
+    <div class="wa-modal">
+      <div class="wa-modal-header brand">
+        <span>Conectar ao WhatsApp</span>
+        <button type="button" class="wa-modal-close" data-close="qr-modal">×</button>
+      </div>
+      <div class="wa-modal-body">
+        <p style="font-size:14px; color:var(--text-muted); margin-bottom:1.2rem;">Escaneie o código abaixo com seu WhatsApp</p>
+        <div id="qr-loading" style="padding:2.5rem 1rem; color:var(--text-muted); font-size:13px;">Carregando QR Code...</div>
+        <div id="qr-error" style="display:none; padding:1.5rem 1rem; color:var(--danger); font-size:13px;"></div>
+        <img id="qr-image" class="wa-qr-img" alt="QR Code" style="display:none;">
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL MENSAGEM -->
+  <div id="message-modal" class="wa-modal-overlay">
+    <div class="wa-modal">
+      <div class="wa-modal-header">
+        <span id="message-modal-title"></span>
+        <button type="button" class="wa-modal-close" data-close="message-modal">×</button>
+      </div>
+      <div class="wa-modal-body left">
+        <p id="message-modal-body" class="wa-alert"></p>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL API KEY -->
+  <div id="api-key-modal" class="wa-modal-overlay">
+    <div class="wa-modal">
+      <div class="wa-modal-header"><span>Chave de API</span></div>
+      <div class="wa-modal-body left">
+        <div id="api-key-message" class="wa-hint">Informe a chave de API para continuar.</div>
+        <label class="wa-label">Chave de API</label>
+        <input type="password" id="api-key-input" class="wa-input" placeholder="Digite a chave">
+      </div>
+      <div class="wa-modal-footer">
+        <button type="button" id="api-key-cancel" class="wa-modal-btn ghost">Cancelar</button>
+        <button type="button" id="api-key-confirm" class="wa-modal-btn solid">Entrar</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL LIMPAR CONEXOES -->
+  <div id="clear-modal" class="wa-modal-overlay">
+    <div class="wa-modal">
+      <div class="wa-modal-header">
+        <span>Limpar conexões</span>
+        <button type="button" class="wa-modal-close" data-close="clear-modal">×</button>
+      </div>
+      <div class="wa-modal-body left">
+        <div class="wa-hint">Essa ação remove a sessão atual e o cache do WhatsApp.</div>
+        <label class="wa-label">Senha de autorização</label>
+        <input type="password" id="clear-password" class="wa-input" placeholder="Digite a senha">
+      </div>
+      <div class="wa-modal-footer">
+        <button type="button" id="clear-cancel" class="wa-modal-btn ghost">Cancelar</button>
+        <button type="button" id="clear-confirm" class="wa-modal-btn danger">Limpar agora</button>
+      </div>
+    </div>
+  </div>
+
+</div>
 
 <script>
 (function () {
-  function refreshStatus() {
-    fetch('/api/status').then(function (r) { return r.json(); }).then(function (d) {
-      document.getElementById('status').textContent = 'Status: ' + d.status;
-    }).catch(function () {});
+  'use strict';
+
+  // Traduz os estados normalizados vindos da API (em ingles) para os rotulos exibidos ao operador.
+  const STATE_LABELS = {
+    connected: 'Conectado', connecting: 'Conectando', waiting: 'Aguardando',
+    timeout: 'Tempo esgotado', conflict: 'Conflito', proxy_blocked: 'Proxy bloqueado',
+    tos_blocked: 'Bloqueado por termos', battery_low: 'Bateria fraca',
+    phone_disconnected: 'Telefone desconectado', disconnected: 'Desconectado',
+  };
+
+  const STORAGE_THEME = 'wa_theme';
+  const STORAGE_API_KEY = 'wa_api_key';
+
+  const el = (id) => document.getElementById(id);
+  const app = el('app');
+
+  const state = {
+    theme: 'light',
+    apiKey: '',
+    files: [],
+    submitting: false,
+    statusKey: 'loading',
+    number: '',
+    lastQrObjectUrl: null,
+  };
+
+  // --- Tema ---
+  function applyTheme() {
+    app.setAttribute('data-wa-theme', state.theme);
+    el('theme-icon').textContent = state.theme === 'dark' ? '☀' : '🌙';
+    el('theme-label').textContent = state.theme === 'dark' ? 'Modo claro' : 'Modo escuro';
   }
-  document.getElementById('message-form').addEventListener('submit', function (e) {
+  function toggleTheme() {
+    state.theme = state.theme === 'dark' ? 'light' : 'dark';
+    try { window.localStorage.setItem(STORAGE_THEME, state.theme); } catch (e) {}
+    applyTheme();
+  }
+  el('theme-toggle').addEventListener('click', toggleTheme);
+
+  // --- API key ---
+  function apiFetch(url, options) {
+    options = options || {};
+    const headers = new Headers(options.headers || {});
+    if (state.apiKey) headers.set('x-api-key', state.apiKey);
+    return fetch(url, Object.assign({}, options, { headers }));
+  }
+
+  function ensureAuthorized(response) {
+    if (response.status === 401) {
+      openApiKeyModal('Informe a chave de API para continuar.');
+      const err = new Error('Não autorizado');
+      err.status = 401;
+      throw err;
+    }
+    return response;
+  }
+
+  function openApiKeyModal(message) {
+    el('api-key-message').textContent = message || 'Informe a chave de API para continuar.';
+    el('api-key-input').value = state.apiKey;
+    el('api-key-modal').classList.add('open');
+  }
+  function closeApiKeyModal() { el('api-key-modal').classList.remove('open'); }
+  el('api-key-cancel').addEventListener('click', closeApiKeyModal);
+  el('api-key-confirm').addEventListener('click', confirmApiKey);
+  el('api-key-input').addEventListener('keydown', function (e) {
+    if (e.key === 'Enter') { e.preventDefault(); confirmApiKey(); }
+  });
+  function confirmApiKey() {
+    const value = el('api-key-input').value.trim();
+    if (!value) { showMessageModal('Atenção', 'Informe a chave de API.', 'warning'); return; }
+    try { window.localStorage.setItem(STORAGE_API_KEY, value); } catch (e) {}
+    state.apiKey = value;
+    closeApiKeyModal();
+    refreshStatus();
+  }
+
+  // --- Status da conexão ---
+  function updateConnectionStatus(data) {
+    if (window.__waStatusTimeout) { clearTimeout(window.__waStatusTimeout); window.__waStatusTimeout = null; }
+    const key = data.state || (data.status ? String(data.status).toLowerCase() : 'disconnected');
+    state.statusKey = key;
+    state.number = key === 'connected' ? (data.number || '') : '';
+    renderStatus();
+  }
+
+  function renderStatus() {
+    const key = state.statusKey;
+    const isConnected = key === 'connected';
+    const isLoading = key === 'loading';
+    const isFailed = !isConnected && !isLoading;
+
+    const ring = el('status-ring');
+    ring.style.borderColor = isConnected ? 'var(--success)' : (isLoading ? 'var(--warning)' : 'var(--danger)');
+    ring.style.background = isConnected ? 'var(--success-bg)' : (isLoading ? 'var(--warning-bg)' : 'var(--danger-bg)');
+
+    const icon = el('status-icon');
+    if (isLoading) {
+      icon.innerHTML = '<div class="wa-spinner"></div>';
+    } else if (isConnected) {
+      icon.innerHTML = '<svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="var(--success)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.55a11 11 0 0 1 14.08 0"></path><path d="M1.42 9a16 16 0 0 1 21.16 0"></path><path d="M8.53 16.11a6 6 0 0 1 6.95 0"></path><line x1="12" y1="20" x2="12.01" y2="20"></line></svg>';
+    } else {
+      icon.innerHTML = '<svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="var(--danger)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M1 1l22 22"></path><path d="M16.72 11.06A10.94 10.94 0 0 1 19 12.55"></path><path d="M5 12.55a10.94 10.94 0 0 1 5.17-2.39"></path><path d="M10.71 5.05A16 16 0 0 1 22.58 9"></path><path d="M1.42 9a15.91 15.91 0 0 1 4.7-2.88"></path><path d="M8.53 16.11a6 6 0 0 1 6.95 0"></path><line x1="12" y1="20" x2="12.01" y2="20"></line></svg>';
+    }
+
+    el('status-title').textContent = isLoading ? 'Carregando...' : (STATE_LABELS[key] || 'Desconectado');
+    el('status-number').textContent = state.number;
+
+    el('disconnect-btn').style.display = isConnected ? 'block' : 'none';
+    el('connect-btn').style.display = !isConnected ? 'block' : 'none';
+  }
+
+  function refreshStatus() {
+    apiFetch('/api/status')
+      .then(ensureAuthorized)
+      .then(function (r) { return r.json().catch(function () { return {}; }).then(function (d) { if (!r.ok) throw new Error(d.message || 'Falha'); return d; }); })
+      .then(updateConnectionStatus)
+      .catch(function (err) { if (err && err.status === 401) return; console.error(err); });
+  }
+
+  window.__waStatusTimeout = setTimeout(function () {
+    if (state.statusKey === 'loading') updateConnectionStatus({ state: 'disconnected' });
+  }, 6000);
+
+  // --- WebSocket ---
+  function setupSocket() {
+    try {
+      const proto = window.location.protocol === 'https:' ? 'wss' : 'ws';
+      const socket = new WebSocket(proto + '://' + window.location.host);
+      socket.onmessage = function (event) {
+        let data;
+        try { data = JSON.parse(event.data); } catch (e) { return; }
+        if (data.type === 'authenticated') { closeQrModal(); refreshStatus(); }
+        else if (data.type === 'qr') { if (el('qr-modal').classList.contains('open')) fetchQrImage(); }
+        else if (data.type === 'disconnected') { updateConnectionStatus({ state: 'disconnected' }); showMessageModal('Desconectado', 'Você foi desconectado do WhatsApp', 'warning'); }
+        else if (data.type === 'state') { updateConnectionStatus({ state: data.data }); }
+        else if (data.type === 'status' && data.data) { updateConnectionStatus({ state: data.data.state, number: data.data.number }); }
+      };
+    } catch (e) {}
+  }
+
+  // --- Formulário de envio ---
+  function formatFileSize(bytes) {
+    if (!bytes && bytes !== 0) return '';
+    const units = ['B', 'KB', 'MB', 'GB'];
+    let size = bytes, i = 0;
+    while (size >= 1024 && i < units.length - 1) { size /= 1024; i++; }
+    return size.toFixed(size >= 10 ? 0 : 1) + ' ' + units[i];
+  }
+
+  function renderFileList() {
+    const container = el('file-list');
+    container.innerHTML = '';
+    state.files.forEach(function (f, index) {
+      const chip = document.createElement('div');
+      chip.className = 'wa-file-chip';
+      chip.innerHTML = '<span class="name"></span><span class="size"></span>';
+      chip.querySelector('.name').textContent = f.name;
+      chip.querySelector('.size').textContent = formatFileSize(f.size);
+      const removeBtn = document.createElement('button');
+      removeBtn.type = 'button';
+      removeBtn.textContent = '×';
+      removeBtn.addEventListener('click', function () {
+        state.files.splice(index, 1);
+        renderFileList();
+      });
+      chip.appendChild(removeBtn);
+      container.appendChild(chip);
+    });
+  }
+
+  el('file-input').addEventListener('change', function (e) {
+    const incoming = Array.from(e.target.files || []);
+    e.target.value = '';
+    if (!incoming.length) return;
+    const existingKeys = new Set(state.files.map(function (f) { return f.name + '_' + f.size + '_' + f.lastModified; }));
+    incoming.forEach(function (file) {
+      const key = file.name + '_' + file.size + '_' + file.lastModified;
+      if (!existingKeys.has(key)) { state.files.push(file); existingKeys.add(key); }
+    });
+    renderFileList();
+  });
+
+  el('message-form').addEventListener('submit', function (e) {
     e.preventDefault();
-    fetch('/api/messages/send', {
+    if (state.submitting) return;
+
+    const recipients = el('recipients').value;
+    const message = el('message').value;
+    if (!message.trim() && state.files.length === 0) {
+      showMessageModal('Atenção', 'Informe uma mensagem ou anexe um arquivo.', 'warning');
+      return;
+    }
+
+    const formData = new FormData();
+    formData.append('recipients', recipients);
+    formData.append('message', message);
+    state.files.forEach(function (f) { formData.append('file', f); });
+
+    state.submitting = true;
+    el('submit-btn').disabled = true;
+    el('submit-btn').textContent = 'Enviando...';
+
+    apiFetch('/api/messages/send', { method: 'POST', body: formData })
+      .then(ensureAuthorized)
+      .then(function (r) { return r.json().catch(function () { return {}; }).then(function (d) { return { ok: r.ok, data: d }; }); })
+      .then(function (result) {
+        state.submitting = false;
+        el('submit-btn').disabled = false;
+        el('submit-btn').textContent = 'Enviar mensagem';
+        if (result.ok && result.data.status === 'success') {
+          showMessageModal('Sucesso', 'Mensagem enviada com sucesso!', 'success');
+          el('recipients').value = '';
+          el('message').value = '';
+          state.files = [];
+          renderFileList();
+        } else {
+          showMessageModal('Erro', 'Erro ao enviar mensagem: ' + (result.data.message || 'erro desconhecido'), 'error');
+        }
+      })
+      .catch(function (err) {
+        state.submitting = false;
+        el('submit-btn').disabled = false;
+        el('submit-btn').textContent = 'Enviar mensagem';
+        if (err && err.status === 401) return;
+        showMessageModal('Erro', 'Erro ao enviar mensagem.', 'error');
+      });
+  });
+
+  // --- QR modal ---
+  function openQrModal() {
+    el('qr-modal').classList.add('open');
+    el('qr-loading').style.display = 'block';
+    el('qr-error').style.display = 'none';
+    el('qr-image').style.display = 'none';
+    fetchQrImage();
+  }
+  function closeQrModal() { el('qr-modal').classList.remove('open'); }
+  el('connect-btn').addEventListener('click', openQrModal);
+  document.querySelectorAll('[data-close="qr-modal"]').forEach(function (btn) { btn.addEventListener('click', closeQrModal); });
+
+  function fetchQrImage() {
+    el('qr-loading').style.display = 'block';
+    el('qr-error').style.display = 'none';
+    apiFetch('/api/qr?ts=' + Date.now())
+      .then(ensureAuthorized)
+      .then(function (r) {
+        const contentType = r.headers.get('content-type') || '';
+        if (!r.ok) return r.json().catch(function () { return {}; }).then(function (d) { throw new Error(d.message || 'QR Code não disponível'); });
+        if (contentType.indexOf('application/json') !== -1) return r.json().catch(function () { return {}; }).then(function (d) { throw new Error(d.message || 'QR Code não disponível'); });
+        return r.blob();
+      })
+      .then(function (blob) {
+        if (state.lastQrObjectUrl) URL.revokeObjectURL(state.lastQrObjectUrl);
+        const url = URL.createObjectURL(blob);
+        state.lastQrObjectUrl = url;
+        el('qr-loading').style.display = 'none';
+        const img = el('qr-image');
+        img.src = url;
+        img.style.display = 'block';
+      })
+      .catch(function (err) {
+        if (err && err.status === 401) return;
+        el('qr-loading').style.display = 'none';
+        el('qr-error').style.display = 'block';
+        el('qr-error').textContent = 'QR Code não disponível. Tente novamente em alguns instantes.';
+      });
+  }
+
+  // --- Desconectar ---
+  el('disconnect-btn').addEventListener('click', function () {
+    apiFetch('/api/disconnect')
+      .then(ensureAuthorized)
+      .then(function () {
+        showMessageModal('Desconectado', 'Desconectado com sucesso!', 'warning');
+        updateConnectionStatus({ state: 'disconnected' });
+      })
+      .catch(function (err) { if (err && err.status === 401) return; showMessageModal('Erro', 'Erro ao desconectar.', 'error'); });
+  });
+
+  // --- Limpar conexões ---
+  function openClearModal() { el('clear-password').value = ''; el('clear-modal').classList.add('open'); }
+  function closeClearModal() { el('clear-modal').classList.remove('open'); }
+  el('clear-connections-btn').addEventListener('click', openClearModal);
+  el('clear-cancel').addEventListener('click', closeClearModal);
+  document.querySelectorAll('[data-close="clear-modal"]').forEach(function (btn) { btn.addEventListener('click', closeClearModal); });
+  el('clear-confirm').addEventListener('click', function () {
+    const password = el('clear-password').value.trim();
+    if (!password) { showMessageModal('Atenção', 'Informe a senha para continuar.', 'warning'); return; }
+    apiFetch('/api/clear-connections', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        recipients: document.getElementById('recipients').value,
-        message: document.getElementById('message').value,
-      }),
-    }).then(function () { alert('Mensagem enviada!'); }).catch(function () { alert('Erro ao enviar.'); });
+      body: JSON.stringify({ password }),
+    })
+      .then(ensureAuthorized)
+      .then(function (r) { return r.json().catch(function () { return {}; }).then(function (d) { return { ok: r.ok, data: d }; }); })
+      .then(function (result) {
+        closeClearModal();
+        if (result.ok) {
+          showMessageModal('Conexões limpas', 'Conexões e cache limpos. Conecte novamente.', 'success');
+          updateConnectionStatus({ state: 'disconnected' });
+        } else {
+          showMessageModal('Erro', result.data.message || 'Falha ao limpar conexões.', 'error');
+        }
+      })
+      .catch(function (err) { if (err && err.status === 401) return; showMessageModal('Erro', 'Erro ao limpar conexões.', 'error'); });
   });
-  refreshStatus();
+
+  // --- Modal de mensagem genérica ---
+  const MESSAGE_STYLES = {
+    success: { border: 'var(--success)', bg: 'var(--success-bg)' },
+    error: { border: 'var(--danger)', bg: 'var(--danger-bg)' },
+    warning: { border: 'var(--warning)', bg: 'var(--warning-bg)' },
+  };
+  function showMessageModal(title, body, type) {
+    el('message-modal-title').textContent = title;
+    const bodyEl = el('message-modal-body');
+    bodyEl.textContent = body;
+    const style = MESSAGE_STYLES[type] || MESSAGE_STYLES.success;
+    bodyEl.style.borderLeftColor = style.border;
+    bodyEl.style.background = style.bg;
+    bodyEl.style.color = 'var(--msg-' + (type || 'success') + '-text)';
+    el('message-modal').classList.add('open');
+  }
+  document.querySelectorAll('[data-close="message-modal"]').forEach(function (btn) {
+    btn.addEventListener('click', function () { el('message-modal').classList.remove('open'); });
+  });
+
+  // --- Inicialização ---
+  function init() {
+    try {
+      const savedTheme = window.localStorage.getItem(STORAGE_THEME);
+      if (savedTheme === 'dark' || savedTheme === 'light') state.theme = savedTheme;
+    } catch (e) {}
+    applyTheme();
+
+    try {
+      const params = new URLSearchParams(window.location.search);
+      const urlKey = params.get('api_key') || params.get('apikey') || params.get('apiKey');
+      if (urlKey) {
+        window.localStorage.setItem(STORAGE_API_KEY, urlKey);
+        state.apiKey = urlKey;
+      } else {
+        state.apiKey = window.localStorage.getItem(STORAGE_API_KEY) || '';
+      }
+    } catch (e) {}
+
+    renderStatus();
+    refreshStatus();
+    setupSocket();
+  }
+
+  init();
 })();
 </script>
 </body>

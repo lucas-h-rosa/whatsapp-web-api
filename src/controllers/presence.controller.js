@@ -1,0 +1,28 @@
+const { requireReadyClient } = require('../utils/client');
+
+const setPresence = async (req, res, next) => {
+    try {
+        // presenca online/offline nao exige um estado especifico da conexao,
+        // so que o client ja tenha sido inicializado
+        const client = await requireReadyClient(res, { requiredState: null });
+        if (!client) return;
+
+        const action = (req.body?.action || '').toLowerCase();
+        switch (action) {
+            case 'online':
+                await client.sendPresenceAvailable();
+                return res.json({ status: 'success' });
+            case 'offline':
+                await client.sendPresenceUnavailable();
+                return res.json({ status: 'success' });
+            default:
+                return res.status(400).json({ status: 'error', message: 'action must be "online" or "offline".' });
+        }
+    } catch (err) {
+        return next(err);
+    }
+};
+
+module.exports = {
+    setPresence,
+};
