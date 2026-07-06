@@ -6,6 +6,7 @@ const swaggerUi = require('swagger-ui-express');
 
 const config = require('./config/env');
 const routes = require('./routes');
+const sessionController = require('./controllers/session.controller');
 const { ipAllowlist } = require('./middlewares/ipAllowlist');
 const { apiKeyGuard } = require('./middlewares/apiKey');
 const { errorHandler } = require('./middlewares/errorHandler');
@@ -54,6 +55,10 @@ if (Array.isArray(openapi.servers) && openapi.servers.length > 0) {
     openapi.servers = [{ url: `http://localhost:${config.port}` }];
 }
 app.use('/docs', swaggerUi.serve, swaggerUi.setup(openapi));
+
+// health check fica fora da guarda de API key: monitores de uptime/load balancer
+// nao devem precisar de credencial so para saber se o processo esta de pe
+app.get('/api/health', sessionController.health);
 
 app.use('/api', (req, res, next) => {
     res.on('finish', () => {

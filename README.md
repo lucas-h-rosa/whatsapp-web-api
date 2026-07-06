@@ -223,6 +223,7 @@ Na primeira execução, acesse o dashboard e escaneie o QR Code com o WhatsApp d
 | Método | Rota | Descrição |
 | ------ | ---- | --------- |
 | GET | `/api/status` | Status da sessão (`connected`/`connecting`/`waiting`/`disconnected`) |
+| GET | `/api/health` | Health check simples, sem autenticação por API key |
 | GET | `/api/qr` | QR Code atual (PNG) |
 | POST | `/api/start` \| `/stop` \| `/reconnect` \| `/logout` | Controle do ciclo de vida da sessão |
 | POST | `/api/messages/send` | Enviar mensagem (texto, mídia, localização, enquete ou contato) |
