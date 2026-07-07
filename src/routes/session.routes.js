@@ -14,6 +14,5 @@ router.post('/reconnect', sessionController.reconnect);
 router.post('/clear-connections', sessionController.clearConnections);
 router.post('/pairing-code', sessionController.pairingCode);
 router.get('/info', sessionController.info);
-router.get('/health', sessionController.health);
 
 module.exports = router;

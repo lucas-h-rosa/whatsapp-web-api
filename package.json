@@ -5,6 +5,9 @@
     "author": "Lucas Hochmann Rosa (lucas-h-rosa)",
     "license": "MIT",
     "main": "index.js",
+    "engines": {
+        "node": ">=18"
+    },
     "scripts": {
         "start": "node index.js"
     },

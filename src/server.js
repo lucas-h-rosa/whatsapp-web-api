@@ -18,3 +18,13 @@ server.listen(config.port, () => {
 server.on('error', (err) => {
     console.error('[Server] HTTP server error:', err);
 });
+
+// encerramento gracioso: garante que o browser do Puppeteer seja fechado
+// antes do processo morrer (evita instancias orfas do Chrome em deploys/restarts)
+const shutdown = (signal) => {
+    console.log(`[Server] Received ${signal}, shutting down...`);
+    server.close(() => process.exit(0));
+    whatsappService.stop().finally(() => process.exit(0));
+};
+process.on('SIGINT', () => shutdown('SIGINT'));
+process.on('SIGTERM', () => shutdown('SIGTERM'));
