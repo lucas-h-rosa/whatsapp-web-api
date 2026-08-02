@@ -1,12 +1,16 @@
 {
-    "name": "hr-whatsapp-api",
+    "name": "whatsapp-web-api",
     "version": "1.0.0",
-    "description": "API completa de WhatsApp baseada no whatsapp-web.js",
-    "author": "Lucas Hochmann Rosa (lucas-h-rosa)",
+    "description": "Full-featured WhatsApp REST + WebSocket API built on top of whatsapp-web.js.",
+    "author": "Lucas Hochmann Rosa (https://github.com/lucas-h-rosa)",
     "license": "MIT",
     "main": "index.js",
     "engines": {
         "node": ">=18"
+    },
+    "repository": {
+        "type": "git",
+        "url": "https://github.com/lucas-h-rosa/whatsapp-web-api.git"
     },
     "scripts": {
         "start": "node index.js"
@@ -26,6 +30,8 @@
         "whatsapp",
         "whatsapp-web.js",
         "api",
-        "express"
+        "express",
+        "rest-api",
+        "websocket"
     ]
 }
