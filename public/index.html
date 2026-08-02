@@ -1,512 +1,617 @@
 <!DOCTYPE html>
-<html>
+<html lang="pt-BR">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<script src="./support.js"></script>
+<title>WhatsApp API</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  html, body { height: 100%; font-family: 'Inter', Arial, sans-serif; }
+  ::-webkit-scrollbar { width: 6px; }
+  ::-webkit-scrollbar-track { background: transparent; }
+  @keyframes wa-spin { to { transform: rotate(360deg); } }
+
+  :root {
+    --bg: #FBF7F1; --surface: #FFFFFF; --text: #000000; --text-muted: #616B75;
+    --brand: #204A6F; --on-brand: #FFFFFF; --border: rgba(0,0,0,0.10); --border-strong: rgba(0,0,0,0.18);
+    --brand-tint: rgba(32,74,111,0.10);
+    --success: #2F7A54; --success-bg: #E4EFE8; --warning: #8A6A10; --warning-bg: #F2E9D0;
+    --danger: #A32B3C; --danger-bg: #F6E2E5;
+    --msg-success-text: #065F46; --msg-error-text: #7F1D1D; --msg-warning-text: #78350F;
+  }
+  [data-wa-theme="dark"] {
+    --bg: #000000; --surface: #12161A; --text: #FBF7F1; --text-muted: #8A939C;
+    --brand: #5C9DD6; --on-brand: #000000; --border: rgba(255,255,255,0.12); --border-strong: rgba(255,255,255,0.22);
+    --brand-tint: rgba(92,157,214,0.16);
+    --success: #7FC5A0; --success-bg: #16301F; --warning: #E0B24E; --warning-bg: #322609;
+    --danger: #E0808F; --danger-bg: #33161C;
+    --msg-success-text: var(--success); --msg-error-text: var(--danger); --msg-warning-text: var(--warning);
+  }
+
+  body { background: var(--bg); color: var(--text); transition: background 0.2s, color 0.2s; }
+
+  .wa-file-input::file-selector-button {
+    border: none; border-radius: 6px; padding: 0.5rem 0.9rem; margin-right: 0.9rem;
+    background: #eef1f4; color: #204A6F; font-weight: 600; cursor: pointer; font-family: inherit;
+  }
+  [data-wa-theme="dark"] .wa-file-input::file-selector-button { background: #1f2a44; color: #5C9DD6; }
+
+  .wa-header { background: var(--surface); border-bottom: 1px solid var(--border); padding: 1rem 2rem; }
+  .wa-header-inner { max-width: 1200px; margin: 0 auto; display: flex; align-items: center; justify-content: space-between; gap: 1rem; }
+  .wa-title { font-size: 20px; font-weight: 800; letter-spacing: -0.2px; }
+  .wa-subtitle { font-size: 12px; color: var(--text-muted); margin-top: 0.2rem; font-weight: 500; }
+  .wa-theme-btn {
+    border: 1px solid var(--border); background: var(--surface); color: var(--text); border-radius: 999px;
+    padding: 0.5rem 1.1rem; font-weight: 600; font-size: 12px; letter-spacing: 0.3px; cursor: pointer;
+    display: inline-flex; align-items: center; gap: 0.5rem;
+  }
+
+  .wa-content {
+    max-width: 1200px; margin: 0 auto; padding: 1.75rem 2rem 3rem;
+    display: grid; grid-template-columns: minmax(0,1.15fr) minmax(0,0.85fr); gap: 1.5rem; align-items: start;
+  }
+  @media (max-width: 800px) { .wa-content { grid-template-columns: 1fr; } }
+
+  .wa-card { background: var(--surface); border: 1px solid var(--border); border-radius: 8px; box-shadow: 0 1px 3px rgba(0,0,0,0.06); }
+  .wa-form-card { padding: 1.5rem; }
+  .wa-form-title {
+    font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.5px; color: var(--text-muted);
+    padding-bottom: 0.9rem; margin-bottom: 1.2rem; border-bottom: 1px solid var(--border);
+  }
+  form { display: flex; flex-direction: column; gap: 1.1rem; }
+  label.wa-label {
+    font-size: 10px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.3px; color: var(--brand);
+    display: block; margin-bottom: 0.35rem;
+  }
+  .wa-input, .wa-textarea {
+    width: 100%; padding: 0.65rem 0.8rem; border: 1px solid var(--border); border-radius: 6px; font-size: 14px;
+    background: var(--surface); color: var(--text); font-family: inherit;
+  }
+  .wa-textarea { min-height: 110px; resize: none; }
+  .wa-file { width: 100%; padding: 0.55rem 0.6rem; border: 1px solid var(--border); border-radius: 6px; font-size: 13px; background: var(--surface); color: var(--text); }
+  .wa-file-list { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-top: 0.6rem; }
+  .wa-file-chip {
+    display: inline-flex; align-items: center; gap: 0.5rem; padding: 0.3rem 0.65rem; border-radius: 999px;
+    border: 1px solid var(--border); background: var(--brand-tint); font-size: 12px; color: var(--text);
+  }
+  .wa-file-chip span.name { max-width: 160px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .wa-file-chip span.size { color: var(--text-muted); font-size: 11px; }
+  .wa-file-chip button {
+    border: none; background: transparent; color: var(--danger); font-weight: 700; cursor: pointer;
+    padding: 0; line-height: 1; font-size: 14px;
+  }
+  .wa-submit {
+    padding: 0.8rem 1.2rem; border: none; border-radius: 6px; font-weight: 600; font-size: 13px;
+    text-transform: uppercase; letter-spacing: 0.4px; cursor: pointer; background: var(--brand); color: var(--on-brand);
+  }
+  .wa-submit:disabled { background: var(--text-muted); cursor: default; }
+
+  .wa-status-card { padding: 1.75rem 1.5rem; text-align: center; }
+  .wa-status-label { font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.6px; color: var(--text-muted); margin-bottom: 1.6rem; }
+  .wa-status-ring {
+    width: 88px; height: 88px; border-radius: 50%; margin: 0 auto 1.3rem; display: flex; align-items: center; justify-content: center;
+    border: 3px solid var(--border); background: var(--surface);
+  }
+  .wa-spinner { width: 34px; height: 34px; border-radius: 50%; border: 3px solid var(--border); border-top-color: var(--warning); animation: wa-spin 0.8s linear infinite; }
+  .wa-status-title { font-size: 22px; font-weight: 700; letter-spacing: -0.3px; margin-bottom: 0.4rem; }
+  .wa-status-number { font-size: 14px; color: var(--text-muted); min-height: 20px; margin-bottom: 1.4rem; font-weight: 500; }
+  .wa-btn-block {
+    width: 100%; padding: 0.85rem; border: none; border-radius: 6px; font-weight: 600; font-size: 13px;
+    text-transform: uppercase; letter-spacing: 0.4px; cursor: pointer;
+  }
+  .wa-btn-danger { background: var(--danger); color: #FFFFFF; }
+  .wa-btn-brand { background: var(--brand); color: var(--on-brand); }
+  .wa-btn-outline {
+    width: 100%; padding: 0.85rem; border: 1px solid var(--border-strong); border-radius: 6px; font-weight: 600;
+    font-size: 13px; text-transform: uppercase; letter-spacing: 0.4px; cursor: pointer; background: var(--surface); color: var(--brand);
+  }
+  .wa-sidebar { display: flex; flex-direction: column; gap: 1rem; }
+
+  .wa-modal-overlay {
+    position: fixed; inset: 0; background: rgba(0,0,0,0.55); z-index: 4000; display: none;
+    align-items: center; justify-content: center; padding: 1.5rem;
+  }
+  .wa-modal-overlay.open { display: flex; }
+  .wa-modal { background: var(--surface); border-radius: 8px; width: 100%; max-width: 420px; overflow: hidden; }
+  .wa-modal-header {
+    padding: 1.1rem 1.4rem; display: flex; align-items: center; justify-content: space-between; border-bottom: 1px solid var(--border);
+  }
+  .wa-modal-header.brand { background: var(--brand); color: var(--on-brand); border-bottom: none; }
+  .wa-modal-header span { font-weight: 700; font-size: 15px; }
+  .wa-modal-close { background: none; border: none; font-size: 20px; cursor: pointer; line-height: 1; color: inherit; }
+  .wa-modal-body { padding: 1.6rem; text-align: center; }
+  .wa-modal-body.left { text-align: left; padding: 1.5rem 1.4rem; }
+  .wa-modal-footer { padding: 1rem 1.4rem; background: var(--surface); display: flex; justify-content: flex-end; gap: 0.7rem; }
+  .wa-modal-btn {
+    padding: 0.6rem 1.2rem; border-radius: 6px; font-weight: 600; font-size: 12px; cursor: pointer;
+  }
+  .wa-modal-btn.ghost { border: 1px solid var(--border); background: var(--surface); color: var(--text); }
+  .wa-modal-btn.solid { border: none; background: var(--brand); color: var(--on-brand); }
+  .wa-modal-btn.danger { border: none; background: var(--danger); color: #FFFFFF; }
+  .wa-qr-img { max-width: 280px; width: 100%; height: auto; border-radius: 6px; display: block; margin: 0 auto; }
+  .wa-hint { padding: 0.9rem 1rem; border-radius: 6px; font-size: 13px; background: var(--warning-bg); color: var(--warning); margin-bottom: 1rem; }
+  .wa-alert {
+    padding: 0.9rem 1rem; border-radius: 6px; font-size: 14px; border-left: 3px solid; margin: 0;
+  }
+</style>
 </head>
 <body>
-<x-dc>
-<helmet>
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&amp;display=swap" rel="stylesheet">
-  <style>
-    * { margin: 0; padding: 0; box-sizing: border-box; }
-    html, body { height: 100%; }
-    ::-webkit-scrollbar { width: 6px; }
-    ::-webkit-scrollbar-track { background: transparent; }
-    @keyframes wa-spin { to { transform: rotate(360deg); } }
-    .wa-file-input::file-selector-button {
-      border: none; border-radius: 6px; padding: 0.5rem 0.9rem; margin-right: 0.9rem;
-      background: #eef1f4; color: #204A6F; font-weight: 600; cursor: pointer; font-family: 'Inter', Arial, sans-serif;
-    }
-    [data-wa-theme="dark"] .wa-file-input::file-selector-button {
-      background: #1f2a44; color: #5C9DD6;
-    }
-  </style>
-</helmet>
-<div data-wa-theme="{{ themeAttr }}" style="min-height:100vh; background:{{ t.bg }}; color:{{ t.text }}; font-family:'Inter', Arial, sans-serif; transition:background 0.2s, color 0.2s;">
 
-  <!-- HEADER -->
-  <div style="background:{{ t.surface }}; border-bottom:1px solid {{ t.border }}; padding:1rem 2rem;">
-    <div style="max-width:1200px; margin:0 auto; display:flex; align-items:center; justify-content:space-between; gap:1rem;">
-      <div style="display:flex; align-items:center; gap:1rem;">
-        <div>
-          <div style="font-size:20px; font-weight:800; letter-spacing:-0.2px;">WhatsApp API</div>
-          <div style="font-size:12px; color:{{ t.textMuted }}; margin-top:0.2rem; font-weight:500;">Dashboard da API para conexão ao WhatsApp Web e envio de mensagens</div>
-        </div>
+<div id="app" data-wa-theme="light">
+
+  <div class="wa-header">
+    <div class="wa-header-inner">
+      <div>
+        <div class="wa-title">WhatsApp API</div>
+        <div class="wa-subtitle">Dashboard da API para conexão ao WhatsApp Web e envio de mensagens</div>
       </div>
-      <button type="button" onClick="{{ toggleTheme }}" style="border:1px solid {{ t.border }}; background:{{ t.surface }}; color:{{ t.text }}; border-radius:999px; padding:0.5rem 1.1rem; font-weight:600; font-size:12px; letter-spacing:0.3px; cursor:pointer; display:inline-flex; align-items:center; gap:0.5rem;">
-        <span style="font-size:15px; line-height:1;">{{ themeIcon }}</span>
-        <span>{{ themeLabel }}</span>
+      <button type="button" id="theme-toggle" class="wa-theme-btn">
+        <span id="theme-icon">🌙</span>
+        <span id="theme-label">Modo escuro</span>
       </button>
     </div>
   </div>
 
-  <!-- CONTEUDO -->
-  <div style="max-width:1200px; margin:0 auto; padding:1.75rem 2rem 3rem; display:grid; grid-template-columns:minmax(0,1.15fr) minmax(0,0.85fr); gap:1.5rem; align-items:start;">
-
-    <!-- FORM -->
-    <div style="background:{{ t.surface }}; border:1px solid {{ t.border }}; border-radius:8px; padding:1.5rem; box-shadow:0 1px 3px rgba(0,0,0,0.06);">
-      <div style="font-size:12px; font-weight:700; text-transform:uppercase; letter-spacing:0.5px; color:{{ t.textMuted }}; padding-bottom:0.9rem; margin-bottom:1.2rem; border-bottom:1px solid {{ t.border }};">Estrutura da mensagem</div>
-
-      <form onSubmit="{{ handleSubmit }}" style="display:flex; flex-direction:column; gap:1.1rem;">
+  <div class="wa-content">
+    <div class="wa-card wa-form-card">
+      <div class="wa-form-title">Estrutura da mensagem</div>
+      <form id="message-form">
         <div>
-          <label style="font-size:10px; font-weight:600; text-transform:uppercase; letter-spacing:0.3px; color:{{ t.brand }}; display:block; margin-bottom:0.35rem;">Destinatários</label>
-          <input type="text" value="{{ recipients }}" onChange="{{ onRecipientsChange }}" placeholder="Nome do destinatário..." required="" style="width:100%; padding:0.65rem 0.8rem; border:1px solid {{ t.border }}; border-radius:6px; font-size:14px; background:{{ t.surface }}; color:{{ t.text }}; font-family:'Inter', Arial, sans-serif;">
+          <label class="wa-label">Destinatários</label>
+          <input type="text" id="recipients" class="wa-input" placeholder="Nome do destinatário..." required>
         </div>
-
         <div>
-          <label style="font-size:10px; font-weight:600; text-transform:uppercase; letter-spacing:0.3px; color:{{ t.brand }}; display:block; margin-bottom:0.35rem;">Mensagem</label>
-          <textarea value="{{ message }}" onChange="{{ onMessageChange }}" placeholder="Digite sua mensagem aqui..." style="width:100%; min-height:110px; padding:0.65rem 0.8rem; border:1px solid {{ t.border }}; border-radius:6px; font-size:14px; background:{{ t.surface }}; color:{{ t.text }}; resize:none; font-family:'Inter', Arial, sans-serif;"></textarea>
+          <label class="wa-label">Mensagem</label>
+          <textarea id="message" class="wa-textarea" placeholder="Digite sua mensagem aqui..."></textarea>
         </div>
-
         <div>
-          <label style="font-size:10px; font-weight:600; text-transform:uppercase; letter-spacing:0.3px; color:{{ t.brand }}; display:block; margin-bottom:0.35rem;">Anexar arquivo (opcional)</label>
-          <input type="file" multiple="" onChange="{{ onFileChange }}" class="wa-file-input" style="width:100%; padding:0.55rem 0.6rem; border:1px solid {{ t.border }}; border-radius:6px; font-size:13px; background:{{ t.surface }}; color:{{ t.text }};">
-          <div style="display:flex; flex-wrap:wrap; gap:0.5rem; margin-top:0.6rem;">
-            <sc-for list="{{ files }}" as="f" hint-placeholder-count="0">
-              <div style="display:inline-flex; align-items:center; gap:0.5rem; padding:0.3rem 0.65rem; border-radius:999px; border:1px solid {{ t.border }}; background:{{ t.brandTint }}; font-size:12px; color:{{ t.text }};">
-                <span style="max-width:160px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">{{ f.name }}</span>
-                <span style="color:{{ t.textMuted }}; font-size:11px;">{{ f.sizeLabel }}</span>
-                <button type="button" onClick="{{ f.onRemove }}" style="border:none; background:transparent; color:{{ t.danger }}; font-weight:700; cursor:pointer; padding:0; line-height:1; font-size:14px;">×</button>
-              </div>
-            </sc-for>
-          </div>
+          <label class="wa-label">Anexar arquivo (opcional)</label>
+          <input type="file" id="file-input" multiple class="wa-file wa-file-input">
+          <div id="file-list" class="wa-file-list"></div>
         </div>
-
-        <button type="submit" disabled="{{ submitting }}" style="padding:0.8rem 1.2rem; border:none; border-radius:6px; font-weight:600; font-size:13px; text-transform:uppercase; letter-spacing:0.4px; cursor:pointer; background:{{ submitBg }}; color:{{ t.onBrand }};">
-          {{ submitLabel }}
-        </button>
+        <button type="submit" id="submit-btn" class="wa-submit">Enviar mensagem</button>
       </form>
     </div>
 
-    <!-- STATUS -->
-    <div style="display:flex; flex-direction:column; gap:1rem;">
-      <div style="background:{{ t.surface }}; border:1px solid {{ t.border }}; border-radius:8px; padding:1.75rem 1.5rem; text-align:center; box-shadow:0 1px 3px rgba(0,0,0,0.06);">
-        <div style="font-size:11px; font-weight:700; text-transform:uppercase; letter-spacing:0.6px; color:{{ t.textMuted }}; margin-bottom:1.6rem;">Status da conexão</div>
-        <div style="width:88px; height:88px; border-radius:50%; margin:0 auto 1.3rem; display:flex; align-items:center; justify-content:center; border:3px solid {{ statusRingColor }}; background:{{ statusBgColor }};">
-          <sc-if value="{{ isLoading }}" hint-placeholder-val="{{ true }}">
-            <div style="width:34px; height:34px; border-radius:50%; border:3px solid {{ t.border }}; border-top-color:{{ t.warning }}; animation:wa-spin 0.8s linear infinite;"></div>
-          </sc-if>
-          <sc-if value="{{ isConnected }}" hint-placeholder-val="{{ false }}">
-            <svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="{{ t.success }}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-              <path d="M5 12.55a11 11 0 0 1 14.08 0"></path>
-              <path d="M1.42 9a16 16 0 0 1 21.16 0"></path>
-              <path d="M8.53 16.11a6 6 0 0 1 6.95 0"></path>
-              <line x1="12" y1="20" x2="12.01" y2="20"></line>
-            </svg>
-          </sc-if>
-          <sc-if value="{{ isFailed }}" hint-placeholder-val="{{ false }}">
-            <svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="{{ t.danger }}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-              <path d="M1 1l22 22"></path>
-              <path d="M16.72 11.06A10.94 10.94 0 0 1 19 12.55"></path>
-              <path d="M5 12.55a10.94 10.94 0 0 1 5.17-2.39"></path>
-              <path d="M10.71 5.05A16 16 0 0 1 22.58 9"></path>
-              <path d="M1.42 9a15.91 15.91 0 0 1 4.7-2.88"></path>
-              <path d="M8.53 16.11a6 6 0 0 1 6.95 0"></path>
-              <line x1="12" y1="20" x2="12.01" y2="20"></line>
-            </svg>
-          </sc-if>
+    <div class="wa-sidebar">
+      <div class="wa-card wa-status-card">
+        <div class="wa-status-label">Status da conexão</div>
+        <div id="status-ring" class="wa-status-ring">
+          <div id="status-icon"></div>
         </div>
-        <div style="font-size:22px; font-weight:700; letter-spacing:-0.3px; margin-bottom:0.4rem;">{{ statusLabel }}</div>
-        <div style="font-size:14px; color:{{ t.textMuted }}; min-height:20px; margin-bottom:1.4rem; font-weight:500;">{{ numero }}</div>
-        <sc-if value="{{ isConnected }}" hint-placeholder-val="{{ false }}">
-          <button onClick="{{ disconnect }}" style="width:100%; padding:0.85rem; border:none; border-radius:6px; font-weight:600; font-size:13px; text-transform:uppercase; letter-spacing:0.4px; cursor:pointer; background:{{ t.danger }}; color:#FFFFFF;">Desconectar</button>
-        </sc-if>
-        <sc-if value="{{ isNotConnected }}" hint-placeholder-val="{{ true }}">
-          <button onClick="{{ showQrCode }}" style="width:100%; padding:0.85rem; border:none; border-radius:6px; font-weight:600; font-size:13px; text-transform:uppercase; letter-spacing:0.4px; cursor:pointer; background:{{ t.brand }}; color:{{ t.onBrand }};">Conectar</button>
-        </sc-if>
+        <div id="status-title" class="wa-status-title">Carregando...</div>
+        <div id="status-number" class="wa-status-number"></div>
+        <button id="connect-btn" class="wa-btn-block wa-btn-brand" style="display:none;">Conectar</button>
+        <button id="disconnect-btn" class="wa-btn-block wa-btn-danger" style="display:none;">Desconectar</button>
       </div>
-
-      <button onClick="{{ openClearModal }}" style="width: 100%; padding: 0.85rem; border: 1px solid {{ t.borderStrong }}; border-radius: 6px; font-weight: 600; font-size: 13px; text-transform: uppercase; letter-spacing: 0.4px; cursor: pointer; background: {{ t.surface }}; color: #204A6F; border-color: #204A6F2E">Limpar conexões</button>
+      <button id="clear-connections-btn" class="wa-btn-outline">Limpar conexões</button>
     </div>
   </div>
 
   <!-- MODAL QR -->
-  <sc-if value="{{ qrModalOpen }}" hint-placeholder-val="{{ false }}">
-    <div onClick="{{ closeQrModal }}" style="position:fixed; inset:0; background:rgba(0,0,0,0.55); z-index:4000; display:flex; align-items:center; justify-content:center; padding:1.5rem;">
-      <div onClick="{{ stopPropagation }}" style="background:{{ t.surface }}; border-radius:8px; width:100%; max-width:420px; overflow:hidden;">
-        <div style="background:{{ t.brand }}; color:{{ t.onBrand }}; padding:1.1rem 1.4rem; display:flex; align-items:center; justify-content:space-between;">
-          <span style="font-weight:700; font-size:15px;">Conectar ao WhatsApp</span>
-          <button onClick="{{ closeQrModal }}" style="background:none; border:none; color:{{ t.onBrand }}; font-size:20px; cursor:pointer; line-height:1;">×</button>
-        </div>
-        <div style="padding:1.6rem; text-align:center;">
-          <p style="font-size:14px; color:{{ t.textMuted }}; margin-bottom:1.2rem;">Escaneie o código abaixo com seu WhatsApp</p>
-          <sc-if value="{{ qrLoading }}" hint-placeholder-val="{{ true }}">
-            <div style="padding:2.5rem 1rem; color:{{ t.textMuted }}; font-size:13px;">Carregando QR Code...</div>
-          </sc-if>
-          <sc-if value="{{ qrErrorMsg }}" hint-placeholder-val="{{ false }}">
-            <div style="padding:1.5rem 1rem; color:{{ t.danger }}; font-size:13px;">{{ qrErrorText }}</div>
-          </sc-if>
-          <sc-if value="{{ qrReady }}" hint-placeholder-val="{{ false }}">
-            <img ref="{{ qrImgRef }}" alt="QR Code" style="max-width:280px; width:100%; height:auto; border-radius:6px; display:block; margin:0 auto;">
-          </sc-if>
-        </div>
+  <div id="qr-modal" class="wa-modal-overlay">
+    <div class="wa-modal">
+      <div class="wa-modal-header brand">
+        <span>Conectar ao WhatsApp</span>
+        <button type="button" class="wa-modal-close" data-close="qr-modal">×</button>
+      </div>
+      <div class="wa-modal-body">
+        <p style="font-size:14px; color:var(--text-muted); margin-bottom:1.2rem;">Escaneie o código abaixo com seu WhatsApp</p>
+        <div id="qr-loading" style="padding:2.5rem 1rem; color:var(--text-muted); font-size:13px;">Carregando QR Code...</div>
+        <div id="qr-error" style="display:none; padding:1.5rem 1rem; color:var(--danger); font-size:13px;"></div>
+        <img id="qr-image" class="wa-qr-img" alt="QR Code" style="display:none;">
       </div>
     </div>
-  </sc-if>
+  </div>
 
   <!-- MODAL MENSAGEM -->
-  <sc-if value="{{ msgModalOpen }}" hint-placeholder-val="{{ false }}">
-    <div onClick="{{ closeMsgModal }}" style="position:fixed; inset:0; background:rgba(0,0,0,0.55); z-index:4000; display:flex; align-items:center; justify-content:center; padding:1.5rem;">
-      <div onClick="{{ stopPropagation }}" style="background:{{ t.surface }}; border-radius:8px; width:100%; max-width:420px; overflow:hidden;">
-        <div style="padding:1.1rem 1.4rem; display:flex; align-items:center; justify-content:space-between; border-bottom:1px solid {{ t.border }};">
-          <span style="font-weight:700; font-size:15px;">{{ msgModalTitle }}</span>
-          <button onClick="{{ closeMsgModal }}" style="background:none; border:none; color:{{ t.text }}; font-size:20px; cursor:pointer; line-height:1;">×</button>
-        </div>
-        <div style="padding:1.5rem 1.4rem;">
-          <div style="padding:0.9rem 1rem; border-radius:6px; font-size:14px; border-left:3px solid {{ msgAccent }}; background:{{ msgBg }}; color:{{ msgText }};">{{ msgModalBody }}</div>
-        </div>
+  <div id="message-modal" class="wa-modal-overlay">
+    <div class="wa-modal">
+      <div class="wa-modal-header">
+        <span id="message-modal-title"></span>
+        <button type="button" class="wa-modal-close" data-close="message-modal">×</button>
+      </div>
+      <div class="wa-modal-body left">
+        <p id="message-modal-body" class="wa-alert"></p>
       </div>
     </div>
-  </sc-if>
+  </div>
 
   <!-- MODAL API KEY -->
-  <sc-if value="{{ apiKeyModalOpen }}" hint-placeholder-val="{{ false }}">
-    <div style="position:fixed; inset:0; background:rgba(0,0,0,0.55); z-index:4000; display:flex; align-items:center; justify-content:center; padding:1.5rem;">
-      <div style="background:{{ t.surface }}; border-radius:8px; width:100%; max-width:420px; overflow:hidden;">
-        <div style="padding:1.1rem 1.4rem; border-bottom:1px solid {{ t.border }};"><span style="font-weight:700; font-size:15px;">Chave de API</span></div>
-        <div style="padding:1.5rem 1.4rem;">
-          <div style="padding:0.9rem 1rem; border-radius:6px; font-size:13px; background:{{ t.warningBg }}; color:{{ t.warning }}; margin-bottom:1rem;">{{ apiKeyMessage }}</div>
-          <label style="font-size:10px; font-weight:600; text-transform:uppercase; letter-spacing:0.3px; color:{{ t.brand }}; display:block; margin-bottom:0.35rem;">Chave de API</label>
-          <input type="password" value="{{ apiKeyInputValue }}" onChange="{{ onApiKeyInputChange }}" onKeyDown="{{ onApiKeyKeyDown }}" placeholder="Digite a chave" style="width:100%; padding:0.65rem 0.8rem; border:1px solid {{ t.border }}; border-radius:6px; font-size:14px; background:{{ t.surface }}; color:{{ t.text }};">
-        </div>
-        <div style="padding:1rem 1.4rem; background:{{ t.surface }}; display:flex; justify-content:flex-end; gap:0.7rem;">
-          <button onClick="{{ closeApiKeyModal }}" style="padding:0.6rem 1.2rem; border:1px solid {{ t.border }}; border-radius:6px; background:{{ t.surface }}; color:{{ t.text }}; font-weight:600; font-size:12px; cursor:pointer;">Cancelar</button>
-          <button onClick="{{ confirmApiKey }}" style="padding:0.6rem 1.2rem; border:none; border-radius:6px; background:{{ t.brand }}; color:{{ t.onBrand }}; font-weight:600; font-size:12px; cursor:pointer;">Entrar</button>
-        </div>
+  <div id="api-key-modal" class="wa-modal-overlay">
+    <div class="wa-modal">
+      <div class="wa-modal-header"><span>Chave de API</span></div>
+      <div class="wa-modal-body left">
+        <div id="api-key-message" class="wa-hint">Informe a chave de API para continuar.</div>
+        <label class="wa-label">Chave de API</label>
+        <input type="password" id="api-key-input" class="wa-input" placeholder="Digite a chave">
+      </div>
+      <div class="wa-modal-footer">
+        <button type="button" id="api-key-cancel" class="wa-modal-btn ghost">Cancelar</button>
+        <button type="button" id="api-key-confirm" class="wa-modal-btn solid">Entrar</button>
       </div>
     </div>
-  </sc-if>
+  </div>
 
   <!-- MODAL LIMPAR CONEXOES -->
-  <sc-if value="{{ clearModalOpen }}" hint-placeholder-val="{{ false }}">
-    <div onClick="{{ closeClearModal }}" style="position:fixed; inset:0; background:rgba(0,0,0,0.55); z-index:4000; display:flex; align-items:center; justify-content:center; padding:1.5rem;">
-      <div onClick="{{ stopPropagation }}" style="background:{{ t.surface }}; border-radius:8px; width:100%; max-width:420px; overflow:hidden;">
-        <div style="padding:1.1rem 1.4rem; display:flex; align-items:center; justify-content:space-between; border-bottom:1px solid {{ t.border }};">
-          <span style="font-weight:700; font-size:15px;">Limpar conexões</span>
-          <button onClick="{{ closeClearModal }}" style="background:none; border:none; color:{{ t.text }}; font-size:20px; cursor:pointer; line-height:1;">×</button>
-        </div>
-        <div style="padding:1.5rem 1.4rem;">
-          <div style="padding:0.9rem 1rem; border-radius:6px; font-size:13px; background:{{ t.warningBg }}; color:{{ t.warning }}; margin-bottom:1.1rem;">Essa ação remove a sessão atual e o cache do WhatsApp.</div>
-          <label style="font-size:10px; font-weight:600; text-transform:uppercase; letter-spacing:0.3px; color:{{ t.brand }}; display:block; margin-bottom:0.35rem;">Senha de autorização</label>
-          <input type="password" value="{{ clearPassword }}" onChange="{{ onClearPasswordChange }}" placeholder="Digite a senha" style="width:100%; padding:0.65rem 0.8rem; border:1px solid {{ t.border }}; border-radius:6px; font-size:14px; background:{{ t.surface }}; color:{{ t.text }};">
-        </div>
-        <div style="padding:1rem 1.4rem; background:{{ t.surface }}; display:flex; justify-content:flex-end; gap:0.7rem;">
-          <button onClick="{{ closeClearModal }}" style="padding:0.6rem 1.2rem; border:1px solid {{ t.border }}; border-radius:6px; background:{{ t.surface }}; color:{{ t.text }}; font-weight:600; font-size:12px; cursor:pointer;">Cancelar</button>
-          <button onClick="{{ confirmClear }}" style="padding:0.6rem 1.2rem; border:none; border-radius:6px; background:{{ t.danger }}; color:#FFFFFF; font-weight:600; font-size:12px; cursor:pointer;">Limpar agora</button>
-        </div>
+  <div id="clear-modal" class="wa-modal-overlay">
+    <div class="wa-modal">
+      <div class="wa-modal-header">
+        <span>Limpar conexões</span>
+        <button type="button" class="wa-modal-close" data-close="clear-modal">×</button>
+      </div>
+      <div class="wa-modal-body left">
+        <div class="wa-hint">Essa ação remove a sessão atual e o cache do WhatsApp.</div>
+        <label class="wa-label">Senha de autorização</label>
+        <input type="password" id="clear-password" class="wa-input" placeholder="Digite a senha">
+      </div>
+      <div class="wa-modal-footer">
+        <button type="button" id="clear-cancel" class="wa-modal-btn ghost">Cancelar</button>
+        <button type="button" id="clear-confirm" class="wa-modal-btn danger">Limpar agora</button>
       </div>
     </div>
-  </sc-if>
+  </div>
+
 </div>
 
-</x-dc>
-<script type="text/x-dc" data-dc-script>
-const LIGHT = {
-  bg:"#FBF7F1", surface:"#FFFFFF", text:"#000000", textMuted:"#616B75",
-  brand:"#204A6F", onBrand:"#FFFFFF", border:"rgba(0,0,0,0.10)", borderStrong:"rgba(0,0,0,0.18)",
-  brandTint:"rgba(32,74,111,0.10)", hoverRow:"rgba(0,0,0,0.04)",
-  success:"#2F7A54", successBg:"#E4EFE8", warning:"#8A6A10", warningBg:"#F2E9D0",
-  accent:"#B25610", accentBg:"#F6E4D6", danger:"#A32B3C", dangerBg:"#F6E2E5"
-};
-const DARK = {
-  bg:"#000000", surface:"#12161A", text:"#FBF7F1", textMuted:"#8A939C",
-  brand:"#5C9DD6", onBrand:"#000000", border:"rgba(255,255,255,0.12)", borderStrong:"rgba(255,255,255,0.22)",
-  brandTint:"rgba(92,157,214,0.16)", hoverRow:"rgba(255,255,255,0.05)",
-  success:"#7FC5A0", successBg:"#16301F", warning:"#E0B24E", warningBg:"#322609",
-  accent:"#E39055", accentBg:"#33200C", danger:"#E0808F", dangerBg:"#33161C"
-};
+<script>
+(function () {
+  'use strict';
 
-const STATUS_MAP = {
-  connected:"conectado", open:"conectado", ready:"conectado",
-  connecting:"conectando", opening:"conectando", pairing:"conectando",
-  waiting:"aguardando", timeout:"tempo esgotado",
-  disconnected:"desconectado", unpaired:"desconectado", unpaired_idle:"desconectado", unlaunched:"desconectado",
-  conflict:"conflito", proxyblock:"proxy bloqueado", tos_block:"bloqueado por termos",
-  battery_low:"bateria fraca", phone_not_connected:"telefone desconectado"
-};
-const STATUS_LABELS = {
-  conectado:"Conectado", conectando:"Conectando", aguardando:"Aguardando",
-  "tempo esgotado":"Tempo esgotado", conflito:"Conflito", "proxy bloqueado":"Proxy bloqueado",
-  "bloqueado por termos":"Bloqueado por termos", "bateria fraca":"Bateria fraca",
-  "telefone desconectado":"Telefone desconectado", desconectado:"Desconectado"
-};
-
-class Component extends DCLogic {
-  state = {
-    theme: "light", apiKey: "", recipients: "", message: "", files: [],
-    submitting: false, statusKey: "carregando", numero: "",
-    qrModalOpen: false, qrLoading: true, qrErrorText: "", qrUrl: "",
-    msgModalOpen: false, msgModalTitle: "", msgModalBody: "", msgType: "sucesso",
-    apiKeyModalOpen: false, apiKeyMessage: "Informe a chave de API para continuar.", apiKeyInputValue: "",
-    clearModalOpen: false, clearPassword: ""
+  // Traduz os estados normalizados vindos da API (em ingles) para os rotulos exibidos ao operador.
+  const STATE_LABELS = {
+    connected: 'Conectado', connecting: 'Conectando', waiting: 'Aguardando',
+    timeout: 'Tempo esgotado', conflict: 'Conflito', proxy_blocked: 'Proxy bloqueado',
+    tos_blocked: 'Bloqueado por termos', battery_low: 'Bateria fraca',
+    phone_disconnected: 'Telefone desconectado', disconnected: 'Desconectado',
   };
 
-  qrImgNode = null;
-  lastQrObjectUrl = null;
+  const STORAGE_THEME = 'wa_theme';
+  const STORAGE_API_KEY = 'wa_api_key';
 
-  componentDidMount() {
-    try {
-      const savedTheme = window.localStorage.getItem("hr_WhatsApp_theme");
-      if (savedTheme === "dark" || savedTheme === "light") this.setState({ theme: savedTheme });
-    } catch (e) {}
-    try {
-      const params = new URLSearchParams(window.location.search);
-      const urlKey = params.get("api_key") || params.get("apikey") || params.get("apiKey");
-      if (urlKey) {
-        window.localStorage.setItem("hr_WhatsApp_api_key", urlKey);
-        this.setState({ apiKey: urlKey });
-      } else {
-        this.setState({ apiKey: window.localStorage.getItem("hr_WhatsApp_api_key") || "" });
-      }
-    } catch (e) {}
-    this.statusTimeout = setTimeout(() => {
-      if (this.state.statusKey === "carregando") this.setState({ statusKey: "desconectado" });
-    }, 6000);
-    this.refreshStatus();
-    this.setupSocket();
+  const el = (id) => document.getElementById(id);
+  const app = el('app');
+
+  const state = {
+    theme: 'light',
+    apiKey: '',
+    files: [],
+    submitting: false,
+    statusKey: 'loading',
+    number: '',
+    lastQrObjectUrl: null,
+  };
+
+  // --- Tema ---
+  function applyTheme() {
+    app.setAttribute('data-wa-theme', state.theme);
+    el('theme-icon').textContent = state.theme === 'dark' ? '☀' : '🌙';
+    el('theme-label').textContent = state.theme === 'dark' ? 'Modo claro' : 'Modo escuro';
   }
-
-  componentWillUnmount() {
-    if (this.socket) this.socket.close();
-    if (this.lastQrObjectUrl) URL.revokeObjectURL(this.lastQrObjectUrl);
-    if (this.statusTimeout) clearTimeout(this.statusTimeout);
+  function toggleTheme() {
+    state.theme = state.theme === 'dark' ? 'light' : 'dark';
+    try { window.localStorage.setItem(STORAGE_THEME, state.theme); } catch (e) {}
+    applyTheme();
   }
+  el('theme-toggle').addEventListener('click', toggleTheme);
 
-  apiFetch(url, options = {}) {
+  // --- API key ---
+  function apiFetch(url, options) {
+    options = options || {};
     const headers = new Headers(options.headers || {});
-    if (this.state.apiKey) headers.set("x-api-key", this.state.apiKey);
-    return fetch(url, { ...options, headers });
+    if (state.apiKey) headers.set('x-api-key', state.apiKey);
+    return fetch(url, Object.assign({}, options, { headers }));
   }
 
-  ensureAuthorized(response) {
+  function ensureAuthorized(response) {
     if (response.status === 401) {
-      this.openApiKeyModal("Informe a chave de API para continuar.");
-      const err = new Error("Não autorizado"); err.status = 401; throw err;
+      openApiKeyModal('Informe a chave de API para continuar.');
+      const err = new Error('Não autorizado');
+      err.status = 401;
+      throw err;
     }
     return response;
   }
 
-  toggleTheme = () => {
-    const next = this.state.theme === "dark" ? "light" : "dark";
-    this.setState({ theme: next });
-    try { window.localStorage.setItem("hr_WhatsApp_theme", next); } catch (e) {}
-  };
-
-  refreshStatus() {
-    this.apiFetch("/api/status")
-      .then(r => this.ensureAuthorized(r))
-      .then(async r => { const d = await r.json().catch(() => ({})); if (!r.ok) throw new Error(d.mensagem || "Falha"); return d; })
-      .then(d => this.updateConnectionStatus(d))
-      .catch(err => { if (err && err.status === 401) return; console.error(err); });
+  function openApiKeyModal(message) {
+    el('api-key-message').textContent = message || 'Informe a chave de API para continuar.';
+    el('api-key-input').value = state.apiKey;
+    el('api-key-modal').classList.add('open');
+  }
+  function closeApiKeyModal() { el('api-key-modal').classList.remove('open'); }
+  el('api-key-cancel').addEventListener('click', closeApiKeyModal);
+  el('api-key-confirm').addEventListener('click', confirmApiKey);
+  el('api-key-input').addEventListener('keydown', function (e) {
+    if (e.key === 'Enter') { e.preventDefault(); confirmApiKey(); }
+  });
+  function confirmApiKey() {
+    const value = el('api-key-input').value.trim();
+    if (!value) { showMessageModal('Atenção', 'Informe a chave de API.', 'warning'); return; }
+    try { window.localStorage.setItem(STORAGE_API_KEY, value); } catch (e) {}
+    state.apiKey = value;
+    closeApiKeyModal();
+    refreshStatus();
   }
 
-  setupSocket() {
+  // --- Status da conexão ---
+  function updateConnectionStatus(data) {
+    if (window.__waStatusTimeout) { clearTimeout(window.__waStatusTimeout); window.__waStatusTimeout = null; }
+    const key = data.state || (data.status ? String(data.status).toLowerCase() : 'disconnected');
+    state.statusKey = key;
+    state.number = key === 'connected' ? (data.number || '') : '';
+    renderStatus();
+  }
+
+  function renderStatus() {
+    const key = state.statusKey;
+    const isConnected = key === 'connected';
+    const isLoading = key === 'loading';
+    const isFailed = !isConnected && !isLoading;
+
+    const ring = el('status-ring');
+    ring.style.borderColor = isConnected ? 'var(--success)' : (isLoading ? 'var(--warning)' : 'var(--danger)');
+    ring.style.background = isConnected ? 'var(--success-bg)' : (isLoading ? 'var(--warning-bg)' : 'var(--danger-bg)');
+
+    const icon = el('status-icon');
+    if (isLoading) {
+      icon.innerHTML = '<div class="wa-spinner"></div>';
+    } else if (isConnected) {
+      icon.innerHTML = '<svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="var(--success)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.55a11 11 0 0 1 14.08 0"></path><path d="M1.42 9a16 16 0 0 1 21.16 0"></path><path d="M8.53 16.11a6 6 0 0 1 6.95 0"></path><line x1="12" y1="20" x2="12.01" y2="20"></line></svg>';
+    } else {
+      icon.innerHTML = '<svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="var(--danger)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M1 1l22 22"></path><path d="M16.72 11.06A10.94 10.94 0 0 1 19 12.55"></path><path d="M5 12.55a10.94 10.94 0 0 1 5.17-2.39"></path><path d="M10.71 5.05A16 16 0 0 1 22.58 9"></path><path d="M1.42 9a15.91 15.91 0 0 1 4.7-2.88"></path><path d="M8.53 16.11a6 6 0 0 1 6.95 0"></path><line x1="12" y1="20" x2="12.01" y2="20"></line></svg>';
+    }
+
+    el('status-title').textContent = isLoading ? 'Carregando...' : (STATE_LABELS[key] || 'Desconectado');
+    el('status-number').textContent = state.number;
+
+    el('disconnect-btn').style.display = isConnected ? 'block' : 'none';
+    el('connect-btn').style.display = !isConnected ? 'block' : 'none';
+  }
+
+  function refreshStatus() {
+    apiFetch('/api/status')
+      .then(ensureAuthorized)
+      .then(function (r) { return r.json().catch(function () { return {}; }).then(function (d) { if (!r.ok) throw new Error(d.message || 'Falha'); return d; }); })
+      .then(updateConnectionStatus)
+      .catch(function (err) { if (err && err.status === 401) return; console.error(err); });
+  }
+
+  window.__waStatusTimeout = setTimeout(function () {
+    if (state.statusKey === 'loading') updateConnectionStatus({ state: 'disconnected' });
+  }, 6000);
+
+  // --- WebSocket ---
+  function setupSocket() {
     try {
-      const proto = window.location.protocol === "https:" ? "wss" : "ws";
-      this.socket = new WebSocket(`${proto}://${window.location.host}`);
-      this.socket.onmessage = (event) => {
-        let data; try { data = JSON.parse(event.data); } catch (e) { return; }
-        if (data.type === "authenticated") { this.closeQrModal(); this.refreshStatus(); }
-        else if (data.type === "qr") { if (this.state.qrModalOpen) this.fetchQrImage(); }
-        else if (data.type === "desconectado") { this.updateConnectionStatus({ status: "desconectado" }); this.showMessageModal("Desconectado", "Você foi desconectado do WhatsApp", "aviso"); }
-        else if (data.type === "estado") { this.updateConnectionStatus({ status: data.data }); }
-        else if (data.type === "status" && data.data) { this.updateConnectionStatus({ status: data.data.estado || data.data.status, numero: data.data.numero }); }
+      const proto = window.location.protocol === 'https:' ? 'wss' : 'ws';
+      const socket = new WebSocket(proto + '://' + window.location.host);
+      socket.onmessage = function (event) {
+        let data;
+        try { data = JSON.parse(event.data); } catch (e) { return; }
+        if (data.type === 'authenticated') { closeQrModal(); refreshStatus(); }
+        else if (data.type === 'qr') { if (el('qr-modal').classList.contains('open')) fetchQrImage(); }
+        else if (data.type === 'disconnected') { updateConnectionStatus({ state: 'disconnected' }); showMessageModal('Desconectado', 'Você foi desconectado do WhatsApp', 'warning'); }
+        else if (data.type === 'state') { updateConnectionStatus({ state: data.data }); }
+        else if (data.type === 'status' && data.data) { updateConnectionStatus({ state: data.data.state, number: data.data.number }); }
       };
     } catch (e) {}
   }
 
-  updateConnectionStatus(data) {
-    if (this.statusTimeout) { clearTimeout(this.statusTimeout); this.statusTimeout = null; }
-    const key = STATUS_MAP[String(data.status || "").toLowerCase()] || (data.status ? String(data.status).toLowerCase() : "desconectado");
-    this.setState({ statusKey: key, numero: key === "conectado" ? (data.numero || data.number || "") : "" });
-  }
-
-  onRecipientsChange = (e) => this.setState({ recipients: e.target.value });
-  onMessageChange = (e) => this.setState({ message: e.target.value });
-
-  formatFileSize(bytes) {
-    if (!bytes && bytes !== 0) return "";
-    const units = ["B", "KB", "MB", "GB"];
+  // --- Formulário de envio ---
+  function formatFileSize(bytes) {
+    if (!bytes && bytes !== 0) return '';
+    const units = ['B', 'KB', 'MB', 'GB'];
     let size = bytes, i = 0;
     while (size >= 1024 && i < units.length - 1) { size /= 1024; i++; }
-    return `${size.toFixed(size >= 10 ? 0 : 1)} ${units[i]}`;
+    return size.toFixed(size >= 10 ? 0 : 1) + ' ' + units[i];
   }
 
-  onFileChange = (e) => {
-    const incoming = Array.from(e.target.files || []);
-    e.target.value = "";
-    if (!incoming.length) return;
-    const existingKeys = new Set(this.state.files.map(f => `${f.name}_${f.size}_${f.lastModified}`));
-    const merged = this.state.files.slice();
-    incoming.forEach(file => {
-      const key = `${file.name}_${file.size}_${file.lastModified}`;
-      if (!existingKeys.has(key)) { merged.push(file); existingKeys.add(key); }
+  function renderFileList() {
+    const container = el('file-list');
+    container.innerHTML = '';
+    state.files.forEach(function (f, index) {
+      const chip = document.createElement('div');
+      chip.className = 'wa-file-chip';
+      chip.innerHTML = '<span class="name"></span><span class="size"></span>';
+      chip.querySelector('.name').textContent = f.name;
+      chip.querySelector('.size').textContent = formatFileSize(f.size);
+      const removeBtn = document.createElement('button');
+      removeBtn.type = 'button';
+      removeBtn.textContent = '×';
+      removeBtn.addEventListener('click', function () {
+        state.files.splice(index, 1);
+        renderFileList();
+      });
+      chip.appendChild(removeBtn);
+      container.appendChild(chip);
     });
-    this.setState({ files: merged });
-  };
-
-  removeFileAt(index) {
-    const files = this.state.files.slice();
-    files.splice(index, 1);
-    this.setState({ files });
   }
 
-  handleSubmit = (e) => {
+  el('file-input').addEventListener('change', function (e) {
+    const incoming = Array.from(e.target.files || []);
+    e.target.value = '';
+    if (!incoming.length) return;
+    const existingKeys = new Set(state.files.map(function (f) { return f.name + '_' + f.size + '_' + f.lastModified; }));
+    incoming.forEach(function (file) {
+      const key = file.name + '_' + file.size + '_' + file.lastModified;
+      if (!existingKeys.has(key)) { state.files.push(file); existingKeys.add(key); }
+    });
+    renderFileList();
+  });
+
+  el('message-form').addEventListener('submit', function (e) {
     e.preventDefault();
-    if (!this.state.message.trim() && this.state.files.length === 0) {
-      this.showMessageModal("Atenção", "Informe uma mensagem ou anexe um arquivo.", "aviso");
+    if (state.submitting) return;
+
+    const recipients = el('recipients').value;
+    const message = el('message').value;
+    if (!message.trim() && state.files.length === 0) {
+      showMessageModal('Atenção', 'Informe uma mensagem ou anexe um arquivo.', 'warning');
       return;
     }
-    const formData = new FormData();
-    formData.append("recipients", this.state.recipients);
-    formData.append("message", this.state.message);
-    this.state.files.forEach(f => formData.append("file", f));
-    this.setState({ submitting: true });
 
-    this.apiFetch("/api/messages/send", { method: "POST", body: formData })
-      .then(r => this.ensureAuthorized(r))
-      .then(async r => { const d = await r.json().catch(() => ({})); return { ok: r.ok, data: d }; })
-      .then(({ ok, data }) => {
-        this.setState({ submitting: false });
-        if (ok && data.status === "sucesso") {
-          this.showMessageModal("Sucesso", "Mensagem enviada com sucesso!", "sucesso");
-          this.setState({ recipients: "", message: "", files: [] });
+    const formData = new FormData();
+    formData.append('recipients', recipients);
+    formData.append('message', message);
+    state.files.forEach(function (f) { formData.append('file', f); });
+
+    state.submitting = true;
+    el('submit-btn').disabled = true;
+    el('submit-btn').textContent = 'Enviando...';
+
+    apiFetch('/api/messages/send', { method: 'POST', body: formData })
+      .then(ensureAuthorized)
+      .then(function (r) { return r.json().catch(function () { return {}; }).then(function (d) { return { ok: r.ok, data: d }; }); })
+      .then(function (result) {
+        state.submitting = false;
+        el('submit-btn').disabled = false;
+        el('submit-btn').textContent = 'Enviar mensagem';
+        if (result.ok && result.data.status === 'success') {
+          showMessageModal('Sucesso', 'Mensagem enviada com sucesso!', 'success');
+          el('recipients').value = '';
+          el('message').value = '';
+          state.files = [];
+          renderFileList();
         } else {
-          this.showMessageModal("Erro", "Erro ao enviar mensagem: " + (data.mensagem || "erro desconhecido"), "erro");
+          showMessageModal('Erro', 'Erro ao enviar mensagem: ' + (result.data.message || 'erro desconhecido'), 'error');
         }
       })
-      .catch(err => {
-        this.setState({ submitting: false });
+      .catch(function (err) {
+        state.submitting = false;
+        el('submit-btn').disabled = false;
+        el('submit-btn').textContent = 'Enviar mensagem';
         if (err && err.status === 401) return;
-        this.showMessageModal("Erro", "Erro ao enviar mensagem.", "erro");
+        showMessageModal('Erro', 'Erro ao enviar mensagem.', 'error');
       });
-  };
+  });
 
-  showQrCode = () => {
-    this.setState({ qrModalOpen: true, qrLoading: true, qrErrorText: "" });
-    this.fetchQrImage();
-  };
-  closeQrModal = () => this.setState({ qrModalOpen: false });
+  // --- QR modal ---
+  function openQrModal() {
+    el('qr-modal').classList.add('open');
+    el('qr-loading').style.display = 'block';
+    el('qr-error').style.display = 'none';
+    el('qr-image').style.display = 'none';
+    fetchQrImage();
+  }
+  function closeQrModal() { el('qr-modal').classList.remove('open'); }
+  el('connect-btn').addEventListener('click', openQrModal);
+  document.querySelectorAll('[data-close="qr-modal"]').forEach(function (btn) { btn.addEventListener('click', closeQrModal); });
 
-  fetchQrImage() {
-    this.setState({ qrLoading: true, qrErrorText: "" });
-    this.apiFetch(`/api/qr?ts=${Date.now()}`)
-      .then(r => this.ensureAuthorized(r))
-      .then(async r => {
-        const ct = r.headers.get("content-type") || "";
-        if (!r.ok) { const d = await r.json().catch(() => ({})); throw new Error(d.mensagem || "QR Code não disponível"); }
-        if (ct.includes("application/json")) { const d = await r.json().catch(() => ({})); throw new Error(d.mensagem || "QR Code não disponível"); }
+  function fetchQrImage() {
+    el('qr-loading').style.display = 'block';
+    el('qr-error').style.display = 'none';
+    apiFetch('/api/qr?ts=' + Date.now())
+      .then(ensureAuthorized)
+      .then(function (r) {
+        const contentType = r.headers.get('content-type') || '';
+        if (!r.ok) return r.json().catch(function () { return {}; }).then(function (d) { throw new Error(d.message || 'QR Code não disponível'); });
+        if (contentType.indexOf('application/json') !== -1) return r.json().catch(function () { return {}; }).then(function (d) { throw new Error(d.message || 'QR Code não disponível'); });
         return r.blob();
       })
-      .then(blob => {
-        if (this.lastQrObjectUrl) URL.revokeObjectURL(this.lastQrObjectUrl);
+      .then(function (blob) {
+        if (state.lastQrObjectUrl) URL.revokeObjectURL(state.lastQrObjectUrl);
         const url = URL.createObjectURL(blob);
-        this.lastQrObjectUrl = url;
-        this.setState({ qrLoading: false, qrUrl: url }, () => {
-          if (this.qrImgNode) this.qrImgNode.src = url;
-        });
+        state.lastQrObjectUrl = url;
+        el('qr-loading').style.display = 'none';
+        const img = el('qr-image');
+        img.src = url;
+        img.style.display = 'block';
       })
-      .catch(err => {
+      .catch(function (err) {
         if (err && err.status === 401) return;
-        this.setState({ qrLoading: false, qrErrorText: "QR Code não disponível. Tente novamente em alguns instantes." });
+        el('qr-loading').style.display = 'none';
+        el('qr-error').style.display = 'block';
+        el('qr-error').textContent = 'QR Code não disponível. Tente novamente em alguns instantes.';
       });
   }
 
-  disconnect = () => {
-    this.apiFetch("/api/disconnect")
-      .then(r => this.ensureAuthorized(r))
-      .then(() => { this.showMessageModal("Desconectado", "Desconectado com sucesso!", "aviso"); this.updateConnectionStatus({ status: "desconectado" }); })
-      .catch(err => { if (err && err.status === 401) return; this.showMessageModal("Erro", "Erro ao desconectar.", "erro"); });
-  };
-
-  openClearModal = () => this.setState({ clearModalOpen: true, clearPassword: "" });
-  closeClearModal = () => this.setState({ clearModalOpen: false });
-  onClearPasswordChange = (e) => this.setState({ clearPassword: e.target.value });
-  confirmClear = () => {
-    const senha = this.state.clearPassword.trim();
-    if (!senha) { this.showMessageModal("Atenção", "Informe a senha para continuar.", "aviso"); return; }
-    this.apiFetch("/api/clear-connections", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ senha }) })
-      .then(r => this.ensureAuthorized(r))
-      .then(async r => { const d = await r.json().catch(() => ({})); return { ok: r.ok, data: d }; })
-      .then(({ ok, data }) => {
-        this.setState({ clearModalOpen: false });
-        if (ok) { this.showMessageModal("Conexões limpas", "Conexões e cache limpos. Conecte novamente.", "sucesso"); this.updateConnectionStatus({ status: "desconectado" }); }
-        else this.showMessageModal("Erro", data.mensagem || "Falha ao limpar conexões.", "erro");
+  // --- Desconectar ---
+  el('disconnect-btn').addEventListener('click', function () {
+    apiFetch('/api/disconnect')
+      .then(ensureAuthorized)
+      .then(function () {
+        showMessageModal('Desconectado', 'Desconectado com sucesso!', 'warning');
+        updateConnectionStatus({ state: 'disconnected' });
       })
-      .catch(err => { if (err && err.status === 401) return; this.showMessageModal("Erro", "Erro ao limpar conexões.", "erro"); });
+      .catch(function (err) { if (err && err.status === 401) return; showMessageModal('Erro', 'Erro ao desconectar.', 'error'); });
+  });
+
+  // --- Limpar conexões ---
+  function openClearModal() { el('clear-password').value = ''; el('clear-modal').classList.add('open'); }
+  function closeClearModal() { el('clear-modal').classList.remove('open'); }
+  el('clear-connections-btn').addEventListener('click', openClearModal);
+  el('clear-cancel').addEventListener('click', closeClearModal);
+  document.querySelectorAll('[data-close="clear-modal"]').forEach(function (btn) { btn.addEventListener('click', closeClearModal); });
+  el('clear-confirm').addEventListener('click', function () {
+    const password = el('clear-password').value.trim();
+    if (!password) { showMessageModal('Atenção', 'Informe a senha para continuar.', 'warning'); return; }
+    apiFetch('/api/clear-connections', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ password }),
+    })
+      .then(ensureAuthorized)
+      .then(function (r) { return r.json().catch(function () { return {}; }).then(function (d) { return { ok: r.ok, data: d }; }); })
+      .then(function (result) {
+        closeClearModal();
+        if (result.ok) {
+          showMessageModal('Conexões limpas', 'Conexões e cache limpos. Conecte novamente.', 'success');
+          updateConnectionStatus({ state: 'disconnected' });
+        } else {
+          showMessageModal('Erro', result.data.message || 'Falha ao limpar conexões.', 'error');
+        }
+      })
+      .catch(function (err) { if (err && err.status === 401) return; showMessageModal('Erro', 'Erro ao limpar conexões.', 'error'); });
+  });
+
+  // --- Modal de mensagem genérica ---
+  const MESSAGE_STYLES = {
+    success: { border: 'var(--success)', bg: 'var(--success-bg)' },
+    error: { border: 'var(--danger)', bg: 'var(--danger-bg)' },
+    warning: { border: 'var(--warning)', bg: 'var(--warning-bg)' },
   };
-
-  openApiKeyModal(message) { this.setState({ apiKeyModalOpen: true, apiKeyMessage: message || this.state.apiKeyMessage, apiKeyInputValue: this.state.apiKey }); }
-  closeApiKeyModal = () => this.setState({ apiKeyModalOpen: false });
-  onApiKeyInputChange = (e) => this.setState({ apiKeyInputValue: e.target.value });
-  onApiKeyKeyDown = (e) => { if (e.key === "Enter") { e.preventDefault(); this.confirmApiKey(); } };
-  confirmApiKey = () => {
-    const value = this.state.apiKeyInputValue.trim();
-    if (!value) { this.showMessageModal("Atenção", "Informe a chave de API.", "aviso"); return; }
-    try { window.localStorage.setItem("hr_WhatsApp_api_key", value); } catch (e) {}
-    this.setState({ apiKey: value, apiKeyModalOpen: false }, () => this.refreshStatus());
-  };
-
-  showMessageModal(title, body, type) { this.setState({ msgModalOpen: true, msgModalTitle: title, msgModalBody: body, msgType: type }); }
-  closeMsgModal = () => this.setState({ msgModalOpen: false });
-  stopPropagation = (e) => e.stopPropagation();
-
-  renderVals() {
-    const t = this.state.theme === "dark" ? DARK : LIGHT;
-    const statusKey = this.state.statusKey;
-    const isConnected = statusKey === "conectado";
-
-    const isLoading = statusKey === "carregando";
-    const statusRingColor = isConnected ? t.success : (isLoading ? t.warning : t.danger);
-    const statusBgColor = isConnected ? t.successBg : (isLoading ? t.warningBg : t.dangerBg);
-
-    const msgTypeMap = {
-      sucesso: { accent: t.success, bg: t.successBg, text: this.state.theme === "dark" ? t.success : "#065F46" },
-      erro: { accent: t.danger, bg: t.dangerBg, text: this.state.theme === "dark" ? t.danger : "#7F1D1D" },
-      aviso: { accent: t.warning, bg: t.warningBg, text: this.state.theme === "dark" ? t.warning : "#78350F" }
-    };
-    const msgStyle = msgTypeMap[this.state.msgType] || msgTypeMap.sucesso;
-
-    const files = this.state.files.map((f, index) => ({
-      name: f.name, sizeLabel: this.formatFileSize(f.size), onRemove: () => this.removeFileAt(index)
-    }));
-
-    return {
-      t, themeAttr: this.state.theme,
-      themeLabel: this.state.theme === "dark" ? "Modo claro" : "Modo escuro",
-      themeIcon: this.state.theme === "dark" ? "☀" : "🌙",
-      toggleTheme: this.toggleTheme,
-      recipients: this.state.recipients, onRecipientsChange: this.onRecipientsChange,
-      message: this.state.message, onMessageChange: this.onMessageChange,
-      onFileChange: this.onFileChange, files,
-      handleSubmit: this.handleSubmit, submitting: this.state.submitting,
-      submitLabel: this.state.submitting ? "Enviando..." : "Enviar mensagem",
-      submitBg: this.state.submitting ? t.textMuted : t.brand,
-      statusRingColor, statusBgColor,
-      statusLabel: statusKey === "carregando" ? "Carregando..." : (STATUS_LABELS[statusKey] || "Desconectado"),
-      numero: this.state.numero,
-      isConnected, isNotConnected: !isConnected,
-      isLoading: statusKey === "carregando", isFailed: statusKey !== "carregando" && !isConnected,
-      disconnect: this.disconnect, showQrCode: this.showQrCode,
-      openClearModal: this.openClearModal,
-      qrModalOpen: this.state.qrModalOpen, closeQrModal: this.closeQrModal, stopPropagation: this.stopPropagation,
-      qrLoading: this.state.qrLoading, qrErrorMsg: Boolean(this.state.qrErrorText), qrErrorText: this.state.qrErrorText,
-      qrReady: !this.state.qrLoading && !this.state.qrErrorText,
-      qrImgRef: (node) => { this.qrImgNode = node; if (node && this.state.qrUrl) node.src = url; },
-      msgModalOpen: this.state.msgModalOpen, closeMsgModal: this.closeMsgModal,
-      msgModalTitle: this.state.msgModalTitle, msgModalBody: this.state.msgModalBody,
-      msgAccent: msgStyle.accent, msgBg: msgStyle.bg, msgText: msgStyle.text,
-      apiKeyModalOpen: this.state.apiKeyModalOpen, apiKeyMessage: this.state.apiKeyMessage,
-      apiKeyInputValue: this.state.apiKeyInputValue, onApiKeyInputChange: this.onApiKeyInputChange,
-      onApiKeyKeyDown: this.onApiKeyKeyDown, closeApiKeyModal: this.closeApiKeyModal, confirmApiKey: this.confirmApiKey,
-      clearModalOpen: this.state.clearModalOpen, closeClearModal: this.closeClearModal,
-      clearPassword: this.state.clearPassword, onClearPasswordChange: this.onClearPasswordChange, confirmClear: this.confirmClear
-    };
+  function showMessageModal(title, body, type) {
+    el('message-modal-title').textContent = title;
+    const bodyEl = el('message-modal-body');
+    bodyEl.textContent = body;
+    const style = MESSAGE_STYLES[type] || MESSAGE_STYLES.success;
+    bodyEl.style.borderLeftColor = style.border;
+    bodyEl.style.background = style.bg;
+    bodyEl.style.color = 'var(--msg-' + (type || 'success') + '-text)';
+    el('message-modal').classList.add('open');
   }
-}
+  document.querySelectorAll('[data-close="message-modal"]').forEach(function (btn) {
+    btn.addEventListener('click', function () { el('message-modal').classList.remove('open'); });
+  });
+
+  // --- Inicialização ---
+  function init() {
+    try {
+      const savedTheme = window.localStorage.getItem(STORAGE_THEME);
+      if (savedTheme === 'dark' || savedTheme === 'light') state.theme = savedTheme;
+    } catch (e) {}
+    applyTheme();
+
+    try {
+      const params = new URLSearchParams(window.location.search);
+      const urlKey = params.get('api_key') || params.get('apikey') || params.get('apiKey');
+      if (urlKey) {
+        window.localStorage.setItem(STORAGE_API_KEY, urlKey);
+        state.apiKey = urlKey;
+      } else {
+        state.apiKey = window.localStorage.getItem(STORAGE_API_KEY) || '';
+      }
+    } catch (e) {}
+
+    renderStatus();
+    refreshStatus();
+    setupSocket();
+  }
+
+  init();
+})();
 </script>
 </body>
 </html>
