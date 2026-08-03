@@ -206,6 +206,24 @@ const sendWithTimeout = async (client, chatId, content, options, timeout) => {
     ]);
 };
 
+// A whatsapp-web.js roda dentro de uma pagina real do WhatsApp Web via
+// Puppeteer; quando o codigo minificado da propria pagina lanca uma
+// excecao (normalmente porque o WhatsApp mudou algo na interface interna
+// e a lib ainda nao acompanhou), o Puppeteer so consegue repassar o nome
+// de uma variavel minificada como mensagem (ex.: "r", "t"), sem contexto
+// nenhum - e exatamente esse tipo de erro cru e inutil que chega aqui como
+// err.message. Detectamos o padrao (mensagem de 1-2 caracteres) e trocamos
+// por algo acionavel, tanto na resposta da API quanto no log.
+const isOpaquePageEvaluationError = (message) => /^[A-Za-z0-9_$]{1,2}$/.test(String(message || '').trim());
+
+const describeSendError = (err) => {
+    const raw = err?.message || '';
+    if (isOpaquePageEvaluationError(raw)) {
+        return `Internal WhatsApp Web error while sending (opaque page evaluation failure: "${raw.trim()}"). This usually means the cached WhatsApp Web version is out of sync with what WhatsApp is currently serving - try POST /api/clear-connections to reset the session, or update whatsapp-web.js if it keeps happening.`;
+    }
+    return raw || 'Error sending message.';
+};
+
 // Resolve um "destinatario" (numero, id de chat ja formatado, ou nome de
 // grupo) para um chat id valido. Numeros/ids sao resolvidos direto por
 // toChatId; nomes de grupo exigem a lista de chats ja carregada, porque a
@@ -341,9 +359,12 @@ const sendMessage = async (req, res, next) => {
                         message: messageLog || null,
                     });
                 } catch (err) {
+                    if (isOpaquePageEvaluationError(err?.message)) {
+                        logger.warn('[API]', `Falha ao enviar para ${recipient} (chat ${chatId}): erro interno da pagina do WhatsApp Web ("${err.message}"). Se persistir, tente limpar o cache local (POST /api/clear-connections).`);
+                    }
                     errors.push({
                         recipient,
-                        error: err.message || 'Error sending message.',
+                        error: describeSendError(err),
                         file: item.meta?.file || null,
                     });
                 }
