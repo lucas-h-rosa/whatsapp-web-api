@@ -90,6 +90,8 @@ whatsapp-web-api/
 ├── .env.example
 ├── docs/
 │   └── openapi.json         # Especificação OpenAPI 3 servida em /docs
+├── patches/
+│   └── whatsapp-web.js+*.patch  # Correção aplicada na lib via patch-package (ver "Quando parar de funcionar")
 ├── public/
 │   └── index.html            # Dashboard de testes (HTML + CSS + JS puro)
 └── src/
@@ -306,7 +308,7 @@ Se `API_KEY` estiver definida no `.env`, toda rota sob `/api` exige o header `x-
 | `403` em todas as rotas | Seu IP não está em `WHATSAPP_ALLOWED_IPS` |
 | `401` em todas as rotas `/api` | Falta o header `x-api-key` (ou está errado) |
 | Sessão cai sozinha | O WhatsApp Web pode ter sido desconectado no celular, ou a versão do `whatsapp-web.js` ficou desatualizada frente ao protocolo atual |
-| Erro de 1-2 caracteres ao enviar mensagem (ex.: `"r"`) | Falha interna da própria página do WhatsApp Web dentro do Puppeteer. Primeiro tente `POST /api/clear-connections` e reconectar. Se o erro persistir mesmo depois de reconectar, é sinal de que uma atualização recente do WhatsApp Web quebrou algo que a versão instalada da `whatsapp-web.js` ainda não acompanha (problema conhecido e recorrente da lib, não deste projeto) - como mitigação, fixe uma versão anterior conhecida por funcionar com `WEB_VERSION` no `.env`, e acompanhe as [issues do whatsapp-web.js](https://github.com/wwebjs/whatsapp-web.js/issues) por uma correção |
+| Erro de 1-2 caracteres ao enviar mensagem ou listar conversas (ex.: `"r"`) | Falha interna da própria página do WhatsApp Web dentro do Puppeteer, causada por uma renomeação de propriedade (`_serialized` → `$1`) que o WhatsApp Web fez em julho/2026 e que a `whatsapp-web.js` ainda não corrigiu oficialmente (ver [PR #201850](https://github.com/wwebjs/whatsapp-web.js/pull/201850), aprovada mas não mesclada). Este projeto já aplica essa correção automaticamente via `patch-package` (pasta `patches/`, executado no `postinstall` do `npm install`) - se ainda assim o erro aparecer, rode `POST /api/clear-connections`, reconecte e, em último caso, fixe uma versão anterior conhecida por funcionar com `WEB_VERSION` no `.env` |
 
 ---
 
