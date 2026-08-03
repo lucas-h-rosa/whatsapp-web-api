@@ -1,3 +1,5 @@
+// Rotas de rotulos (labels do WhatsApp Business): listar e associar a
+// conversas. Montadas em /api/labels.
 const express = require('express');
 const labelsController = require('../controllers/labels.controller');
 

@@ -1,5 +1,8 @@
+// Controller de canais (WhatsApp Channels): listar, criar, seguir/deixar de
+// seguir e buscar canais publicos.
 const { requireReadyClient } = require('../utils/client');
 
+// GET /api/channels
 const list = async (req, res, next) => {
     try {
         const client = await requireReadyClient(res);
@@ -11,6 +14,7 @@ const list = async (req, res, next) => {
     }
 };
 
+// POST /api/channels
 const create = async (req, res, next) => {
     try {
         const client = await requireReadyClient(res);
@@ -27,6 +31,7 @@ const create = async (req, res, next) => {
     }
 };
 
+// DELETE /api/channels/:id
 const remove = async (req, res, next) => {
     try {
         const client = await requireReadyClient(res);
@@ -39,6 +44,7 @@ const remove = async (req, res, next) => {
     }
 };
 
+// POST /api/channels/:id/follow
 const follow = async (req, res, next) => {
     try {
         const client = await requireReadyClient(res);
@@ -51,6 +57,7 @@ const follow = async (req, res, next) => {
     }
 };
 
+// POST /api/channels/:id/unfollow
 const unfollow = async (req, res, next) => {
     try {
         const client = await requireReadyClient(res);
@@ -63,6 +70,7 @@ const unfollow = async (req, res, next) => {
     }
 };
 
+// GET/POST /api/channels/search
 const search = async (req, res, next) => {
     try {
         const client = await requireReadyClient(res);

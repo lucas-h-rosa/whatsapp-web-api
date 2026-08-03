@@ -1,3 +1,5 @@
+// Rotas de conversas: listar, detalhar e acoes de organizacao (fixar,
+// arquivar, silenciar). Montadas em /api/chats.
 const express = require('express');
 const chats = require('../controllers/chats.controller');
 

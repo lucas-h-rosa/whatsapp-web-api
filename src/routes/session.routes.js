@@ -1,3 +1,5 @@
+// Rotas de sessao: status/QR Code da conexao e controle do ciclo de vida do
+// cliente WhatsApp. Montadas na raiz de /api (ver src/routes/index.js).
 const express = require('express');
 const sessionController = require('../controllers/session.controller');
 

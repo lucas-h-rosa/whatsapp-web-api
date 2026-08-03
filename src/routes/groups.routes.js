@@ -1,3 +1,5 @@
+// Rotas de grupos: criar/entrar, gerenciar participantes e configuracoes.
+// Montadas em /api/groups.
 const express = require('express');
 const groups = require('../controllers/groups.controller');
 

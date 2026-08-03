@@ -1,3 +1,5 @@
+// Agrega todos os routers de recurso em um unico router, montado em /api
+// por src/app.js (atras do middleware de API key).
 const express = require('express');
 const sessionRoutes = require('./session.routes');
 const messagesRoutes = require('./messages.routes');

@@ -3,6 +3,10 @@ const { whatsappService } = require('../services/whatsapp.service');
 const { requireReadyClient } = require('../utils/client');
 const { saveFile, removeFile } = require('../utils/files');
 
+// Controller de perfil: dados, nome de exibicao, recado (status) e foto da
+// conta conectada.
+
+// GET /api/profile
 const getProfile = async (req, res, next) => {
     try {
         const client = await requireReadyClient(res);
@@ -14,6 +18,7 @@ const getProfile = async (req, res, next) => {
     }
 };
 
+// POST /api/profile/name
 const setName = async (req, res, next) => {
     try {
         const client = await requireReadyClient(res);
@@ -27,6 +32,8 @@ const setName = async (req, res, next) => {
     }
 };
 
+// POST /api/profile/status - o "recado" do perfil, nao tem relacao com
+// status de mensagem (ack) nem com o status da conexao.
 const setStatusMessage = async (req, res, next) => {
     try {
         const client = await requireReadyClient(res);
@@ -40,6 +47,7 @@ const setStatusMessage = async (req, res, next) => {
     }
 };
 
+// POST /api/profile/picture - aceita upload de arquivo ou mediaUrl.
 const setPicture = async (req, res, next) => {
     try {
         const client = await requireReadyClient(res);
@@ -65,6 +73,7 @@ const setPicture = async (req, res, next) => {
     }
 };
 
+// DELETE /api/profile/picture
 const removePicture = async (req, res, next) => {
     try {
         const client = await requireReadyClient(res);

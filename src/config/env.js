@@ -1,3 +1,6 @@
+// Le o .env uma unica vez na inicializacao e exporta um objeto de
+// configuracao ja validado e tipado - o resto da aplicacao nunca le
+// process.env diretamente, so importa este modulo.
 const path = require('path');
 const dotenv = require('dotenv');
 
