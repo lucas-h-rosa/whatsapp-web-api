@@ -233,6 +233,8 @@ Crie `.env` a partir de `.env.example`:
 | `PUPPETEER_EXECUTABLE_PATH` | vazio | Caminho de um Chrome/Chromium customizado |
 | `WWEBJS_AUTH_PATH` | `./session` | Onde a sessão autenticada é persistida |
 | `WWEBJS_CACHE_PATH` | `./.wwebjs_cache` | Cache de versão do WhatsApp Web usado pela lib |
+| `WEB_VERSION` | vazio | Fixa uma versão específica do WhatsApp Web (ex.: `2.3000.1023204171`) em vez da mais recente. Mitigação para quando uma atualização do WhatsApp quebra a `whatsapp-web.js` - ver [Quando parar de funcionar](#-quando-parar-de-funcionar) |
+| `WEB_VERSION_CACHE_URL` | acervo do wppconnect-team | Template de URL (com `{version}`) usado para baixar o HTML da versão fixada em `WEB_VERSION` |
 
 ---
 
@@ -304,7 +306,7 @@ Se `API_KEY` estiver definida no `.env`, toda rota sob `/api` exige o header `x-
 | `403` em todas as rotas | Seu IP não está em `WHATSAPP_ALLOWED_IPS` |
 | `401` em todas as rotas `/api` | Falta o header `x-api-key` (ou está errado) |
 | Sessão cai sozinha | O WhatsApp Web pode ter sido desconectado no celular, ou a versão do `whatsapp-web.js` ficou desatualizada frente ao protocolo atual |
-| Erro de 1-2 caracteres ao enviar mensagem (ex.: `"r"`) | Falha interna da própria página do WhatsApp Web dentro do Puppeteer - normalmente o cache local da versão do WhatsApp Web (`WWEBJS_CACHE_PATH`) ficou desatualizado. Tente `POST /api/clear-connections` para limpar e reconectar; se persistir, verifique se há uma versão mais nova do `whatsapp-web.js` |
+| Erro de 1-2 caracteres ao enviar mensagem (ex.: `"r"`) | Falha interna da própria página do WhatsApp Web dentro do Puppeteer. Primeiro tente `POST /api/clear-connections` e reconectar. Se o erro persistir mesmo depois de reconectar, é sinal de que uma atualização recente do WhatsApp Web quebrou algo que a versão instalada da `whatsapp-web.js` ainda não acompanha (problema conhecido e recorrente da lib, não deste projeto) - como mitigação, fixe uma versão anterior conhecida por funcionar com `WEB_VERSION` no `.env`, e acompanhe as [issues do whatsapp-web.js](https://github.com/wwebjs/whatsapp-web.js/issues) por uma correção |
 
 ---
 
