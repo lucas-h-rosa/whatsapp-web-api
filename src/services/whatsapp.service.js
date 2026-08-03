@@ -1,13 +1,16 @@
+// Camada que isola o restante da aplicacao da biblioteca whatsapp-web.js.
+// Mantem um unico `Client` por processo (o WhatsApp Web so permite uma sessao
+// por navegador autenticado) e reemite os eventos internos da lib como
+// eventos proprios, para que controllers e o WebSocket nunca importem
+// whatsapp-web.js diretamente.
 const { EventEmitter } = require('events');
 const fs = require('fs');
 const { Client, LocalAuth } = require('whatsapp-web.js');
 const config = require('../config/env');
+const logger = require('../utils/logger');
 
-const logPrefix = '[WhatsApp]';
-const now = () => new Date().toISOString();
+const TAG = '[WhatsApp]';
 
-// Centraliza o ciclo de vida do cliente whatsapp-web.js (um unico client por processo).
-// Controllers e o WebSocket so enxergam este service, nunca a lib diretamente.
 class WhatsAppService extends EventEmitter {
     constructor(options) {
         super();
@@ -20,6 +23,10 @@ class WhatsAppService extends EventEmitter {
         this.lastError = null;
     }
 
+    // Cria um Client novo e registra os listeners. E chamado tanto na
+    // inicializacao quanto depois de qualquer logout/limpeza de sessao,
+    // porque um Client do whatsapp-web.js nao pode ser reaproveitado depois
+    // de destroy() - a unica forma de "reconectar do zero" e instanciar outro.
     createClient() {
         this.client = new Client({
             authStrategy: new LocalAuth({ dataPath: this.options.sessionPath }),
@@ -35,7 +42,7 @@ class WhatsAppService extends EventEmitter {
         this.client.on('qr', (qr) => {
             this.qrCode = qr;
             this.lastError = null;
-            console.log(`${logPrefix} QR code generated at ${now()}.`);
+            logger.info(TAG, 'QR Code gerado.');
             this.emit('qr', qr);
         });
 
@@ -43,7 +50,7 @@ class WhatsAppService extends EventEmitter {
             this.authenticated = true;
             this.qrCode = null;
             this.lastError = null;
-            console.log(`${logPrefix} Authenticated at ${now()}.`);
+            logger.info(TAG, 'Autenticado.');
             this.emit('authenticated');
         });
 
@@ -57,7 +64,7 @@ class WhatsAppService extends EventEmitter {
             } catch (err) {
                 this.lastState = 'CONNECTED';
             }
-            console.log(`${logPrefix} Client ready at ${now()}.`);
+            logger.info(TAG, 'Cliente pronto.');
             this.emit('ready');
             this.emit('state', this.lastState);
         });
@@ -67,7 +74,7 @@ class WhatsAppService extends EventEmitter {
             this.authenticated = false;
             this.qrCode = null;
             this.lastState = 'DISCONNECTED';
-            console.warn(`${logPrefix} Disconnected at ${now()}. Reason: ${reason || 'not informed'}.`);
+            logger.warn(TAG, `Desconectado. Motivo: ${reason || 'nao informado'}.`);
             this.emit('disconnected', reason);
         });
 
@@ -75,13 +82,13 @@ class WhatsAppService extends EventEmitter {
             this.lastError = message;
             this.ready = false;
             this.authenticated = false;
-            console.error(`${logPrefix} Authentication failure at ${now()}: ${message}`);
+            logger.error(TAG, `Falha de autenticacao: ${message}`);
             this.emit('auth_failure', message);
         });
 
         this.client.on('change_state', (state) => {
             this.lastState = state;
-            console.log(`${logPrefix} State changed to "${state}" at ${now()}.`);
+            logger.info(TAG, `Estado alterado para "${state}".`);
             this.emit('state', state);
         });
 
@@ -142,14 +149,19 @@ class WhatsAppService extends EventEmitter {
         };
     }
 
-    // Compartilhado por disconnect/logout: destroi o client atual, apaga a sessao salva
-    // em disco e sobe um client novo do zero (forca a geração de um QR code inedito).
+    // logout() + destroy() sao best-effort: nos dois casos a limpeza de
+    // arquivos de sessao no disco (feita pela propria LocalAuth) pode
+    // colidir com o processo do Chromium ainda liberando os arquivos
+    // (comum no Windows, gera EBUSY/EPERM). Nao deixamos essas falhas
+    // interromperem o restart - o objetivo aqui e sempre voltar a um
+    // estado limpo e gerar um QR Code novo, mesmo que a limpeza do
+    // diretorio antigo nao tenha sido perfeita.
     async logoutAndRestart() {
         if (this.client) {
             try {
                 await this.client.logout();
             } catch (err) {
-                // sessao pode ja estar invalida, seguimos para destruir o client mesmo assim
+                logger.warn(TAG, `Falha ao encerrar sessao (ignorada): ${err.message}`);
             }
             try {
                 await this.client.destroy();
@@ -166,7 +178,11 @@ class WhatsAppService extends EventEmitter {
         this.lastError = null;
 
         if (this.options.sessionPath) {
-            fs.rmSync(this.options.sessionPath, { recursive: true, force: true });
+            try {
+                fs.rmSync(this.options.sessionPath, { recursive: true, force: true });
+            } catch (err) {
+                logger.warn(TAG, `Falha ao remover pasta de sessao (ignorada): ${err.message}`);
+            }
         }
 
         this.createClient();
@@ -178,7 +194,7 @@ class WhatsAppService extends EventEmitter {
             try {
                 await this.client.logout();
             } catch (err) {
-                // ignore
+                logger.warn(TAG, `Falha ao encerrar sessao (ignorada): ${err.message}`);
             }
             try {
                 await this.client.destroy();
@@ -195,10 +211,18 @@ class WhatsAppService extends EventEmitter {
         this.lastError = null;
 
         if (this.options.sessionPath) {
-            fs.rmSync(this.options.sessionPath, { recursive: true, force: true });
+            try {
+                fs.rmSync(this.options.sessionPath, { recursive: true, force: true });
+            } catch (err) {
+                logger.warn(TAG, `Falha ao remover pasta de sessao (ignorada): ${err.message}`);
+            }
         }
         if (this.options.cachePath) {
-            fs.rmSync(this.options.cachePath, { recursive: true, force: true });
+            try {
+                fs.rmSync(this.options.cachePath, { recursive: true, force: true });
+            } catch (err) {
+                logger.warn(TAG, `Falha ao remover cache (ignorada): ${err.message}`);
+            }
         }
 
         this.createClient();
@@ -249,6 +273,7 @@ class WhatsAppService extends EventEmitter {
     }
 }
 
+// instancia unica compartilhada por toda a aplicacao (controllers, WebSocket, server.js)
 const whatsappService = new WhatsAppService(config);
 
 module.exports = {

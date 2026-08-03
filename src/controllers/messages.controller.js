@@ -4,6 +4,13 @@ const { toChatId, normalizePhoneNumber } = require('../utils/phone');
 const { saveFile, removeFile } = require('../utils/files');
 const { wait } = require('../utils/delay');
 const { requireReadyClient } = require('../utils/client');
+const logger = require('../utils/logger');
+
+// Controller de mensagens: envio (texto/midia/localizacao/enquete/contato),
+// acoes sobre mensagens existentes (responder, encaminhar, reagir, editar,
+// apagar, fixar, favoritar, votar) e consultas. E o controller mais
+// complexo do projeto porque sendMessage precisa lidar com varios formatos
+// de entrada (JSON puro vs multipart/form-data) e varios tipos de conteudo.
 
 const serializeMessage = (msg) => ({
     id: msg.id?._serialized || null,
@@ -199,6 +206,10 @@ const sendWithTimeout = async (client, chatId, content, options, timeout) => {
     ]);
 };
 
+// Resolve um "destinatario" (numero, id de chat ja formatado, ou nome de
+// grupo) para um chat id valido. Numeros/ids sao resolvidos direto por
+// toChatId; nomes de grupo exigem a lista de chats ja carregada, porque a
+// lib nao tem um "getChatByName".
 const resolveChatId = (recipient, chats) => {
     const directChatId = toChatId(recipient);
     if (directChatId) return directChatId;
@@ -208,6 +219,10 @@ const resolveChatId = (recipient, chats) => {
     return group ? group.id._serialized : null;
 };
 
+// POST /api/messages/send (tambem aceita POST /api/messages). Suporta
+// multiplos destinatarios e multiplos arquivos numa unica chamada; cada
+// combinacao destinatario x conteudo gera uma tentativa de envio separada,
+// entao um erro num destinatario nao impede os demais.
 const sendMessage = async (req, res, next) => {
     try {
         const client = await requireReadyClient(res);
@@ -320,9 +335,7 @@ const sendMessage = async (req, res, next) => {
                         messageId,
                         file: item.meta?.file || null,
                     });
-                    console.log('[API] Message sent:', {
-                        recipient,
-                        chatId,
+                    logger.info('[API]', `Mensagem enviada para ${recipient} (chat ${chatId}).`, {
                         messageId,
                         file: item.meta?.file || null,
                         message: messageLog || null,
@@ -351,6 +364,7 @@ const sendMessage = async (req, res, next) => {
     }
 };
 
+// POST /api/messages/reply
 const replyMessage = async (req, res, next) => {
     try {
         const client = await requireReadyClient(res);
@@ -370,6 +384,7 @@ const replyMessage = async (req, res, next) => {
     }
 };
 
+// POST /api/messages/forward
 const forwardMessage = async (req, res, next) => {
     try {
         const client = await requireReadyClient(res);
@@ -393,6 +408,7 @@ const forwardMessage = async (req, res, next) => {
     }
 };
 
+// POST /api/messages/react
 const reactToMessage = async (req, res, next) => {
     try {
         const client = await requireReadyClient(res);
@@ -411,6 +427,8 @@ const reactToMessage = async (req, res, next) => {
     }
 };
 
+// POST /api/messages/delete - everyone=true apaga para todos (dentro do
+// prazo permitido pelo WhatsApp); default apaga so localmente.
 const deleteMessage = async (req, res, next) => {
     try {
         const client = await requireReadyClient(res);
@@ -429,6 +447,7 @@ const deleteMessage = async (req, res, next) => {
     }
 };
 
+// POST /api/messages/mark-read
 const markRead = async (req, res, next) => {
     try {
         const client = await requireReadyClient(res);
@@ -444,6 +463,7 @@ const markRead = async (req, res, next) => {
     }
 };
 
+// POST /api/messages/mark-unread
 const markUnread = async (req, res, next) => {
     try {
         const client = await requireReadyClient(res);
@@ -459,6 +479,8 @@ const markUnread = async (req, res, next) => {
     }
 };
 
+// POST /api/messages/typing - indicador de "digitando..."; action:'start'
+// liga, qualquer outro valor desliga.
 const setTypingPresence = async (req, res, next) => {
     try {
         const client = await requireReadyClient(res);
@@ -476,6 +498,7 @@ const setTypingPresence = async (req, res, next) => {
     }
 };
 
+// GET /api/messages/message/:id
 const getMessage = async (req, res, next) => {
     try {
         const client = await requireReadyClient(res);
@@ -491,6 +514,7 @@ const getMessage = async (req, res, next) => {
     }
 };
 
+// GET /api/messages/chat/:chatId
 const getChatMessages = async (req, res, next) => {
     try {
         const client = await requireReadyClient(res);
@@ -515,6 +539,9 @@ const getChatMessages = async (req, res, next) => {
     }
 };
 
+// GET /api/messages/message/:id/media - devolve o arquivo em base64 dentro
+// do JSON (em vez de um binario direto), para caber no mesmo padrao de
+// resposta das outras rotas e nao exigir um content-type dinamico.
 const downloadMedia = async (req, res, next) => {
     try {
         const client = await requireReadyClient(res);
@@ -539,6 +566,7 @@ const downloadMedia = async (req, res, next) => {
     }
 };
 
+// POST /api/messages/star
 const starMessage = async (req, res, next) => {
     try {
         const client = await requireReadyClient(res);
@@ -554,6 +582,7 @@ const starMessage = async (req, res, next) => {
     }
 };
 
+// POST /api/messages/unstar
 const unstarMessage = async (req, res, next) => {
     try {
         const client = await requireReadyClient(res);
@@ -569,6 +598,8 @@ const unstarMessage = async (req, res, next) => {
     }
 };
 
+// POST /api/messages/edit - so funciona dentro da janela de edicao que o
+// proprio WhatsApp permite; fora dela a lib retorna erro.
 const editMessage = async (req, res, next) => {
     try {
         const client = await requireReadyClient(res);
@@ -584,6 +615,7 @@ const editMessage = async (req, res, next) => {
     }
 };
 
+// POST /api/messages/pin - duration em segundos; sem ela, usa o padrao da lib.
 const pinMessage = async (req, res, next) => {
     try {
         const client = await requireReadyClient(res);
@@ -599,6 +631,7 @@ const pinMessage = async (req, res, next) => {
     }
 };
 
+// POST /api/messages/unpin
 const unpinMessage = async (req, res, next) => {
     try {
         const client = await requireReadyClient(res);
@@ -614,6 +647,7 @@ const unpinMessage = async (req, res, next) => {
     }
 };
 
+// POST /api/messages/poll/vote
 const votePoll = async (req, res, next) => {
     try {
         const client = await requireReadyClient(res);
@@ -629,6 +663,7 @@ const votePoll = async (req, res, next) => {
     }
 };
 
+// GET /api/messages/search
 const searchMessages = async (req, res, next) => {
     try {
         const client = await requireReadyClient(res);
@@ -646,6 +681,7 @@ const searchMessages = async (req, res, next) => {
     }
 };
 
+// GET /api/messages/poll/:messageId/votes
 const getPollVotes = async (req, res, next) => {
     try {
         const client = await requireReadyClient(res);
