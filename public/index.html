@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="pt-BR">
+<html lang="pt-BR" data-wa-theme="light">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -138,7 +138,7 @@
 </head>
 <body>
 
-<div id="app" data-wa-theme="light">
+<div id="app">
 
   <div class="wa-header">
     <div class="wa-header-inner">
@@ -271,7 +271,6 @@
   const STORAGE_API_KEY = 'wa_api_key';
 
   const el = (id) => document.getElementById(id);
-  const app = el('app');
 
   const state = {
     theme: 'light',
@@ -284,8 +283,14 @@
   };
 
   // --- Tema ---
+  // O atributo fica no <html>, nao num div interno: assim os CSS custom
+  // properties (--bg, --text, etc.) sao redefinidos na raiz da arvore e
+  // chegam corretamente ate o <body> por heranca. Quando o atributo ficava
+  // so no #app, o <body> (que fica FORA do #app na arvore do DOM) nunca via
+  // a versao escura das variaveis - por isso o fundo da pagina continuava
+  // bege e o texto ficava preto mesmo no modo escuro.
   function applyTheme() {
-    app.setAttribute('data-wa-theme', state.theme);
+    document.documentElement.setAttribute('data-wa-theme', state.theme);
     el('theme-icon').textContent = state.theme === 'dark' ? '☀' : '🌙';
     el('theme-label').textContent = state.theme === 'dark' ? 'Modo claro' : 'Modo escuro';
   }
