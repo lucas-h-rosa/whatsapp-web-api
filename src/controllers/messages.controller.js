@@ -4,6 +4,7 @@ const { toChatId, normalizePhoneNumber } = require('../utils/phone');
 const { saveFile, removeFile } = require('../utils/files');
 const { wait } = require('../utils/delay');
 const { requireReadyClient } = require('../utils/client');
+const { isOpaqueEvaluationError, describeOpaqueEvaluationError } = require('../utils/waState');
 const logger = require('../utils/logger');
 
 // Controller de mensagens: envio (texto/midia/localizacao/enquete/contato),
@@ -206,20 +207,14 @@ const sendWithTimeout = async (client, chatId, content, options, timeout) => {
     ]);
 };
 
-// A whatsapp-web.js roda dentro de uma pagina real do WhatsApp Web via
-// Puppeteer; quando o codigo minificado da propria pagina lanca uma
-// excecao (normalmente porque o WhatsApp mudou algo na interface interna
-// e a lib ainda nao acompanhou), o Puppeteer so consegue repassar o nome
-// de uma variavel minificada como mensagem (ex.: "r", "t"), sem contexto
-// nenhum - e exatamente esse tipo de erro cru e inutil que chega aqui como
-// err.message. Detectamos o padrao (mensagem de 1-2 caracteres) e trocamos
-// por algo acionavel, tanto na resposta da API quanto no log.
-const isOpaquePageEvaluationError = (message) => /^[A-Za-z0-9_$]{1,2}$/.test(String(message || '').trim());
-
+// Ver src/utils/waState.js: erros opacos de 1-2 caracteres vindos do
+// Puppeteer/WhatsApp Web tambem sao tratados de forma generica pelo
+// errorHandler central, mas aqui reaproveitamos a mesma deteccao para dar
+// um recado especifico de envio (por destinatario) em vez do generico.
 const describeSendError = (err) => {
     const raw = err?.message || '';
-    if (isOpaquePageEvaluationError(raw)) {
-        return `Internal WhatsApp Web error while sending (opaque page evaluation failure: "${raw.trim()}"). Try POST /api/clear-connections first; if it persists after reconnecting, a recent WhatsApp Web update likely broke something whatsapp-web.js doesn't handle yet - consider pinning an older version via WEB_VERSION in .env.`;
+    if (isOpaqueEvaluationError(raw)) {
+        return describeOpaqueEvaluationError(raw);
     }
     return raw || 'Error sending message.';
 };
@@ -359,7 +354,7 @@ const sendMessage = async (req, res, next) => {
                         message: messageLog || null,
                     });
                 } catch (err) {
-                    if (isOpaquePageEvaluationError(err?.message)) {
+                    if (isOpaqueEvaluationError(err?.message)) {
                         logger.warn('[API]', `Falha ao enviar para ${recipient} (chat ${chatId}): erro interno da pagina do WhatsApp Web ("${err.message}"). Tente limpar o cache (POST /api/clear-connections); se persistir apos reconectar, veja WEB_VERSION no .env.example para fixar uma versao anterior.`);
                     }
                     errors.push({
