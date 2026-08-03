@@ -304,6 +304,7 @@ If `API_KEY` is set in `.env`, every route under `/api` requires the `x-api-key`
 | `403` on every route | Your IP isn't listed in `WHATSAPP_ALLOWED_IPS` |
 | `401` on every `/api` route | Missing (or wrong) `x-api-key` header |
 | Session drops on its own | WhatsApp Web may have been unlinked from the phone, or `whatsapp-web.js` fell behind the current protocol |
+| 1-2 character error when sending a message (e.g. `"r"`) | Internal failure inside the WhatsApp Web page itself, running under Puppeteer - usually means the locally cached WhatsApp Web version (`WWEBJS_CACHE_PATH`) is out of sync. Try `POST /api/clear-connections` to reset and reconnect; if it keeps happening, check for a newer `whatsapp-web.js` release |
 
 ---
 
