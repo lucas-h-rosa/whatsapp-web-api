@@ -62,6 +62,13 @@ const config = {
     maxUploadBytes: toInt(process.env.FILE_UPLOAD_MAX_BYTES, 10 * 1024 * 1024),
     sessionPath: process.env.WWEBJS_AUTH_PATH || path.resolve(process.cwd(), 'session'),
     cachePath: process.env.WWEBJS_CACHE_PATH || path.resolve(process.cwd(), '.wwebjs_cache'),
+    // Pin manual de versao do WhatsApp Web: util quando o WhatsApp libera uma
+    // atualizacao que quebra a whatsapp-web.js antes dela ser corrigida (o
+    // sintoma classico e um erro de 1-2 caracteres tipo "r" ao enviar
+    // mensagem - ver src/controllers/messages.controller.js). Vazio por
+    // padrao, mantendo o comportamento normal (cache local + ultima versao).
+    webVersion: process.env.WEB_VERSION || '',
+    webVersionCacheUrl: process.env.WEB_VERSION_CACHE_URL || '',
     puppeteer: {
         headless: toBool(process.env.PUPPETEER_HEADLESS, true),
         executablePath: process.env.PUPPETEER_EXECUTABLE_PATH || undefined,

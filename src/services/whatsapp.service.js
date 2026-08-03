@@ -28,10 +28,26 @@ class WhatsAppService extends EventEmitter {
     // porque um Client do whatsapp-web.js nao pode ser reaproveitado depois
     // de destroy() - a unica forma de "reconectar do zero" e instanciar outro.
     createClient() {
-        this.client = new Client({
+        const clientOptions = {
             authStrategy: new LocalAuth({ dataPath: this.options.sessionPath }),
             puppeteer: this.options.puppeteer,
-        });
+        };
+
+        // WEB_VERSION configurada: forca uma versao especifica do WhatsApp
+        // Web em vez da mais recente, buscando o HTML dela num arquivo
+        // remoto (por padrao, o acervo publico do wppconnect-team). E a
+        // mitigacao pratica para quando uma atualizacao do WhatsApp quebra
+        // a whatsapp-web.js antes de sair um patch da lib.
+        if (this.options.webVersion) {
+            clientOptions.webVersion = this.options.webVersion;
+            clientOptions.webVersionCache = {
+                type: 'remote',
+                remotePath: this.options.webVersionCacheUrl ||
+                    'https://raw.githubusercontent.com/wppconnect-team/wa-version/main/html/{version}.html',
+            };
+        }
+
+        this.client = new Client(clientOptions);
         this.registerEvents();
     }
 

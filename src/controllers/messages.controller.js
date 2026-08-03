@@ -219,7 +219,7 @@ const isOpaquePageEvaluationError = (message) => /^[A-Za-z0-9_$]{1,2}$/.test(Str
 const describeSendError = (err) => {
     const raw = err?.message || '';
     if (isOpaquePageEvaluationError(raw)) {
-        return `Internal WhatsApp Web error while sending (opaque page evaluation failure: "${raw.trim()}"). This usually means the cached WhatsApp Web version is out of sync with what WhatsApp is currently serving - try POST /api/clear-connections to reset the session, or update whatsapp-web.js if it keeps happening.`;
+        return `Internal WhatsApp Web error while sending (opaque page evaluation failure: "${raw.trim()}"). Try POST /api/clear-connections first; if it persists after reconnecting, a recent WhatsApp Web update likely broke something whatsapp-web.js doesn't handle yet - consider pinning an older version via WEB_VERSION in .env.`;
     }
     return raw || 'Error sending message.';
 };
@@ -360,7 +360,7 @@ const sendMessage = async (req, res, next) => {
                     });
                 } catch (err) {
                     if (isOpaquePageEvaluationError(err?.message)) {
-                        logger.warn('[API]', `Falha ao enviar para ${recipient} (chat ${chatId}): erro interno da pagina do WhatsApp Web ("${err.message}"). Se persistir, tente limpar o cache local (POST /api/clear-connections).`);
+                        logger.warn('[API]', `Falha ao enviar para ${recipient} (chat ${chatId}): erro interno da pagina do WhatsApp Web ("${err.message}"). Tente limpar o cache (POST /api/clear-connections); se persistir apos reconectar, veja WEB_VERSION no .env.example para fixar uma versao anterior.`);
                     }
                     errors.push({
                         recipient,

@@ -233,6 +233,8 @@ Create `.env` based on `.env.example`:
 | `PUPPETEER_EXECUTABLE_PATH` | empty | Path to a custom Chrome/Chromium binary |
 | `WWEBJS_AUTH_PATH` | `./session` | Where the authenticated session is persisted |
 | `WWEBJS_CACHE_PATH` | `./.wwebjs_cache` | WhatsApp Web version cache used by the library |
+| `WEB_VERSION` | empty | Pins a specific WhatsApp Web version (e.g. `2.3000.1023204171`) instead of the latest one. Mitigation for when a WhatsApp update breaks `whatsapp-web.js` - see [When It Stops Working](#-when-it-stops-working) |
+| `WEB_VERSION_CACHE_URL` | wppconnect-team archive | URL template (with `{version}`) used to download the HTML of the version pinned in `WEB_VERSION` |
 
 ---
 
@@ -304,7 +306,7 @@ If `API_KEY` is set in `.env`, every route under `/api` requires the `x-api-key`
 | `403` on every route | Your IP isn't listed in `WHATSAPP_ALLOWED_IPS` |
 | `401` on every `/api` route | Missing (or wrong) `x-api-key` header |
 | Session drops on its own | WhatsApp Web may have been unlinked from the phone, or `whatsapp-web.js` fell behind the current protocol |
-| 1-2 character error when sending a message (e.g. `"r"`) | Internal failure inside the WhatsApp Web page itself, running under Puppeteer - usually means the locally cached WhatsApp Web version (`WWEBJS_CACHE_PATH`) is out of sync. Try `POST /api/clear-connections` to reset and reconnect; if it keeps happening, check for a newer `whatsapp-web.js` release |
+| 1-2 character error when sending a message (e.g. `"r"`) | Internal failure inside the WhatsApp Web page itself, running under Puppeteer. Try `POST /api/clear-connections` and reconnect first. If it keeps happening even after reconnecting, it means a recent WhatsApp Web update broke something the installed `whatsapp-web.js` version doesn't handle yet (a known, recurring library issue, not specific to this project) - as a mitigation, pin a previously known-working version with `WEB_VERSION` in `.env`, and watch the [whatsapp-web.js issues](https://github.com/wwebjs/whatsapp-web.js/issues) for a fix |
 
 ---
 
