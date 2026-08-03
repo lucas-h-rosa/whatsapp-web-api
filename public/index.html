@@ -479,7 +479,11 @@
           state.files = [];
           renderFileList();
         } else {
-          showMessageModal('Erro', 'Erro ao enviar mensagem: ' + (result.data.message || 'erro desconhecido'), 'error');
+          const perRecipientErrors = Array.isArray(result.data.errors) ? result.data.errors : [];
+          const detail = perRecipientErrors.length > 0
+            ? perRecipientErrors.map(function (item) { return item.recipient + ': ' + item.error; }).join(' | ')
+            : (result.data.message || 'erro desconhecido');
+          showMessageModal('Erro', 'Erro ao enviar mensagem: ' + detail, 'error');
         }
       })
       .catch(function (err) {
