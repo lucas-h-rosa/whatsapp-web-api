@@ -118,7 +118,6 @@
   .wa-modal-header {
     padding: 1.1rem 1.4rem; display: flex; align-items: center; justify-content: space-between; border-bottom: 1px solid var(--border);
   }
-  .wa-modal-header.brand { background: var(--brand); color: var(--on-brand); border-bottom: none; }
   .wa-modal-header span { font-weight: 700; font-size: 15px; }
   .wa-modal-close { background: none; border: none; font-size: 20px; cursor: pointer; line-height: 1; color: inherit; }
   .wa-modal-body { padding: 1.6rem; text-align: center; }
@@ -133,7 +132,7 @@
   .wa-qr-img { max-width: 280px; width: 100%; height: auto; border-radius: 6px; display: block; margin: 0 auto; }
   .wa-hint { padding: 0.9rem 1rem; border-radius: 6px; font-size: 13px; background: var(--warning-bg); color: var(--warning); margin-bottom: 1rem; }
   .wa-alert {
-    padding: 0.9rem 1rem; border-radius: 6px; font-size: 14px; border-left: 3px solid; margin: 0;
+    padding: 0.9rem 1rem; border-radius: 6px; font-size: 14px; margin: 0;
   }
 </style>
 </head>
@@ -193,7 +192,7 @@
   <!-- MODAL QR -->
   <div id="qr-modal" class="wa-modal-overlay">
     <div class="wa-modal">
-      <div class="wa-modal-header brand">
+      <div class="wa-modal-header">
         <span>Conectar ao WhatsApp</span>
         <button type="button" class="wa-modal-close" data-close="qr-modal">×</button>
       </div>
@@ -568,16 +567,15 @@
 
   // --- Modal de mensagem genérica ---
   const MESSAGE_STYLES = {
-    success: { border: 'var(--success)', bg: 'var(--success-bg)' },
-    error: { border: 'var(--danger)', bg: 'var(--danger-bg)' },
-    warning: { border: 'var(--warning)', bg: 'var(--warning-bg)' },
+    success: { bg: 'var(--success-bg)' },
+    error: { bg: 'var(--danger-bg)' },
+    warning: { bg: 'var(--warning-bg)' },
   };
   function showMessageModal(title, body, type) {
     el('message-modal-title').textContent = title;
     const bodyEl = el('message-modal-body');
     bodyEl.textContent = body;
     const style = MESSAGE_STYLES[type] || MESSAGE_STYLES.success;
-    bodyEl.style.borderLeftColor = style.border;
     bodyEl.style.background = style.bg;
     bodyEl.style.color = 'var(--msg-' + (type || 'success') + '-text)';
     el('message-modal').classList.add('open');
