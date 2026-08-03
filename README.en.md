@@ -90,6 +90,8 @@ whatsapp-web-api/
 ├── .env.example
 ├── docs/
 │   └── openapi.json         # OpenAPI 3 spec served at /docs
+├── patches/
+│   └── whatsapp-web.js+*.patch  # Fix applied to the library via patch-package (see "When It Stops Working")
 ├── public/
 │   └── index.html            # Test dashboard (plain HTML + CSS + JS)
 └── src/
@@ -306,7 +308,7 @@ If `API_KEY` is set in `.env`, every route under `/api` requires the `x-api-key`
 | `403` on every route | Your IP isn't listed in `WHATSAPP_ALLOWED_IPS` |
 | `401` on every `/api` route | Missing (or wrong) `x-api-key` header |
 | Session drops on its own | WhatsApp Web may have been unlinked from the phone, or `whatsapp-web.js` fell behind the current protocol |
-| 1-2 character error when sending a message (e.g. `"r"`) | Internal failure inside the WhatsApp Web page itself, running under Puppeteer. Try `POST /api/clear-connections` and reconnect first. If it keeps happening even after reconnecting, it means a recent WhatsApp Web update broke something the installed `whatsapp-web.js` version doesn't handle yet (a known, recurring library issue, not specific to this project) - as a mitigation, pin a previously known-working version with `WEB_VERSION` in `.env`, and watch the [whatsapp-web.js issues](https://github.com/wwebjs/whatsapp-web.js/issues) for a fix |
+| 1-2 character error when sending a message or listing chats (e.g. `"r"`) | Internal failure inside the WhatsApp Web page itself, running under Puppeteer, caused by a property rename (`_serialized` → `$1`) WhatsApp Web shipped in July 2026 that `whatsapp-web.js` hasn't officially fixed yet (see [PR #201850](https://github.com/wwebjs/whatsapp-web.js/pull/201850), approved but unmerged). This project already applies that fix automatically via `patch-package` (`patches/` folder, run from `npm install`'s `postinstall`) - if the error still shows up, run `POST /api/clear-connections`, reconnect, and as a last resort pin a previously known-working version with `WEB_VERSION` in `.env` |
 
 ---
 
