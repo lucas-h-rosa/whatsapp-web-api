@@ -1,8 +1,14 @@
+// Controller da sessao: status/QR Code da conexao e comandos de ciclo de
+// vida (start/stop/reconnect/logout/limpeza). E o unico controller que
+// depende diretamente do whatsappService para o estado da conexao em si
+// (os demais so usam requireReadyClient para checar se ja podem operar).
 const QRCode = require('qrcode');
 const { whatsappService } = require('../services/whatsapp.service');
 const config = require('../config/env');
 const { normalizeState } = require('../utils/waState');
 
+// GET /api/status - traduz o estado interno (authenticated/ready/qrAvailable)
+// em um "status" simplificado de 4 valores, mais o "state" detalhado.
 const status = async (req, res, next) => {
     try {
         const currentState = await whatsappService.getState();
@@ -24,6 +30,8 @@ const status = async (req, res, next) => {
     }
 };
 
+// GET /api/qr - devolve o QR Code atual como PNG. Se ja estiver conectado ou
+// o QR ainda nao tiver sido gerado, responde com JSON em vez de imagem.
 const qr = async (req, res, next) => {
     try {
         const currentState = await whatsappService.getState();
@@ -51,6 +59,7 @@ const qr = async (req, res, next) => {
     }
 };
 
+// GET/POST /api/disconnect - encerra a sessao atual e reinicia o cliente do zero.
 const disconnect = async (req, res, next) => {
     try {
         await whatsappService.logoutAndRestart();
@@ -60,6 +69,7 @@ const disconnect = async (req, res, next) => {
     }
 };
 
+// POST /api/logout - alias semantico de disconnect, mesma implementacao.
 const logout = async (req, res, next) => {
     try {
         await whatsappService.logoutAndRestart();
@@ -69,6 +79,7 @@ const logout = async (req, res, next) => {
     }
 };
 
+// POST /api/start - inicializa o cliente se ele ainda nao existir.
 const start = async (req, res, next) => {
     try {
         await whatsappService.start();
@@ -78,6 +89,8 @@ const start = async (req, res, next) => {
     }
 };
 
+// POST /api/stop - destroi o cliente atual; com clearSession=true tambem
+// apaga a sessao e o cache salvos em disco.
 const stop = async (req, res, next) => {
     try {
         const clearSession = !!(req.body && req.body.clearSession);
@@ -88,6 +101,7 @@ const stop = async (req, res, next) => {
     }
 };
 
+// POST /api/reconnect - tenta restabelecer a conexao sem apagar a sessao salva.
 const reconnect = async (req, res, next) => {
     try {
         await whatsappService.reconnect();
@@ -97,6 +111,9 @@ const reconnect = async (req, res, next) => {
     }
 };
 
+// POST /api/clear-connections - apaga sessao + cache e reinicia do zero.
+// Protegida por senha (CLEAR_CONNECTIONS_PASSWORD) porque e destrutiva:
+// derruba a sessao ativa e forca escanear um QR Code novo.
 const clearConnections = async (req, res, next) => {
     try {
         const providedPassword = (req.body && req.body.password) ? String(req.body.password) : '';
@@ -117,6 +134,8 @@ const clearConnections = async (req, res, next) => {
     }
 };
 
+// POST /api/pairing-code - alternativa ao QR Code: gera um codigo numerico
+// para parear digitando no proprio celular, em vez de escanear.
 const pairingCode = async (req, res, next) => {
     try {
         const phoneNumber = (req.body && req.body.phoneNumber) ? String(req.body.phoneNumber) : '';
@@ -131,6 +150,7 @@ const pairingCode = async (req, res, next) => {
     }
 };
 
+// GET /api/info - dados basicos da conta conectada (numero, nome de exibicao).
 const info = async (req, res, next) => {
     try {
         return res.json({ status: 'success', info: whatsappService.getInfo() });
@@ -139,6 +159,8 @@ const info = async (req, res, next) => {
     }
 };
 
+// GET /api/health - checagem de vida do processo, sem depender do WhatsApp
+// estar conectado. Nao passa pela guarda de API key (ver src/app.js).
 const health = (req, res) => {
     return res.json({ status: 'ok' });
 };

@@ -1,3 +1,5 @@
+// Rota de presenca: define o status online/offline da conta conectada.
+// Montada em /api/presence.
 const express = require('express');
 const presenceController = require('../controllers/presence.controller');
 

@@ -1,3 +1,5 @@
+// Rotas de perfil: dados, nome, recado (status) e foto da conta conectada.
+// Montadas em /api/profile.
 const express = require('express');
 const profileController = require('../controllers/profile.controller');
 

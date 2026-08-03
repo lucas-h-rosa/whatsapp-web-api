@@ -1,3 +1,7 @@
+// Guarda reutilizada por praticamente todo controller que precisa falar
+// com o WhatsApp: valida que o cliente existe e esta no estado esperado
+// antes de deixar a rota prosseguir, devolvendo 503/500 already-formatado
+// quando nao esta.
 const { whatsappService } = require('../services/whatsapp.service');
 
 // Guarda comum a quase todos os controllers: sem isso cada rota teria que

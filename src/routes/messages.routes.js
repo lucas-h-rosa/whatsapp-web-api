@@ -1,3 +1,5 @@
+// Rotas de mensagens: envio, acoes sobre mensagens existentes (responder,
+// encaminhar, reagir, editar, apagar, fixar) e consultas. Montadas em /api/messages.
 const express = require('express');
 const messages = require('../controllers/messages.controller');
 

@@ -42,7 +42,7 @@ Details for each step below.
 
 ## 📌 Overview
 
-The API boots a `whatsapp-web.js` client (Puppeteer + WhatsApp Web) and exposes its capabilities over REST, with a WebSocket channel for real-time events (QR code, authentication, state changes). The codebase is written entirely in English (identifiers, routes, request/response bodies), with Portuguese comments where extra context is genuinely needed.
+The API boots a `whatsapp-web.js` client (Puppeteer + WhatsApp Web) and exposes its capabilities over REST, with a WebSocket channel for real-time events (QR code, authentication, state changes).
 
 ---
 
@@ -161,7 +161,7 @@ whatsapp-web-api/
 ## 📐 Project Ground Rules
 
 - Identifiers, routes, request/response bodies and log messages stay in English.
-- Code comments stay in Portuguese, reserved for non-obvious decisions — the "why", not the "what" (the author's native language, since this is a personal project).
+- Code comments stay in Portuguese, reserved for non-obvious decisions - the "why", not the "what" (the author's native language, since this is a personal project).
 - The dashboard copy (`public/index.html`) stays in Portuguese: it's a manual testing tool for the author, not part of the API contract.
 - No duplicated routes: every resource has a single English path (no Portuguese aliases).
 - No credentials are committed: `.env` stays out of the repository, only `.env.example` is versioned.
@@ -171,17 +171,45 @@ whatsapp-web-api/
 ## ⚙️ Requirements
 
 - Node.js >= 18
-- Google Chrome or Chromium installed (Puppeteer can also download its own Chromium, but using the system one avoids a large download)
+- Google Chrome or Chromium installed (Puppeteer also downloads its own Chromium on install, but using the system one avoids a large download and reuses browser updates)
 
 ---
 
 ## 🔧 Installation
 
+### Windows (PowerShell or CMD)
+
+```powershell
+git clone https://github.com/lucas-h-rosa/whatsapp-web-api.git
+cd whatsapp-web-api
+npm install
+copy .env.example .env
+```
+
+If you already have Google Chrome installed, point `PUPPETEER_EXECUTABLE_PATH` in `.env` to the executable (usually `C:\Program Files\Google\Chrome\Application\chrome.exe`) - avoids re-downloading Puppeteer's Chromium on every `npm install`.
+
+### Linux / macOS
+
 ```bash
 git clone https://github.com/lucas-h-rosa/whatsapp-web-api.git
 cd whatsapp-web-api
 npm install
+cp .env.example .env
 ```
+
+On Linux, the Chromium downloaded by Puppeteer depends on a few system libraries that not every distro ships by default. If `npm start` fails to launch the browser (an `error while loading shared libraries` style error), install them first:
+
+```bash
+# Debian/Ubuntu
+sudo apt install -y libnss3 libatk1.0-0 libatk-bridge2.0-0 libcups2 libxcomposite1 \
+  libxdamage1 libxfixes3 libxrandr2 libgbm1 libasound2 libpangocairo-1.0-0
+
+# Fedora
+sudo dnf install -y nss atk at-spi2-atk cups-libs libXcomposite libXdamage \
+  libXfixes libXrandr mesa-libgbm alsa-lib pango
+```
+
+If you'd rather use the system's own Chrome/Chromium instead of the one Puppeteer downloads, point `PUPPETEER_EXECUTABLE_PATH` in `.env` to it (e.g. `/usr/bin/google-chrome` or `/usr/bin/chromium`).
 
 ---
 
@@ -214,7 +242,21 @@ Create `.env` based on `.env.example`:
 npm start
 ```
 
-On first run, open the dashboard and scan the QR code with WhatsApp on your phone (Linked Devices → Link a Device).
+Works the same on Windows, Linux and macOS - `npm start` just runs `node index.js`. On first run, open the dashboard and scan the QR code with WhatsApp on your phone (Linked Devices → Link a Device). To stop it, `Ctrl+C` in the terminal: the server catches the signal and closes the HTTP connection and Puppeteer's browser before exiting, instead of being killed abruptly.
+
+To keep the API running in the background (outside an open terminal window):
+
+```powershell
+# Windows (PowerShell) - runs as a hidden background process for the current session
+Start-Process node -ArgumentList "index.js" -WorkingDirectory . -WindowStyle Hidden
+```
+
+```bash
+# Linux/macOS - with a process manager like PM2
+npm install -g pm2
+pm2 start index.js --name whatsapp-web-api
+pm2 logs whatsapp-web-api
+```
 
 ---
 
@@ -249,7 +291,7 @@ If `API_KEY` is set in `.env`, every route under `/api` requires the `x-api-key`
 
 ## 🧪 Test Dashboard
 
-`public/index.html` is a minimal interface, with no external dependency beyond a Google Fonts font, to test the API by hand: connect via QR code, follow the connection status live (over WebSocket) and send messages with an attachment. It is not meant for production use — it's a development aid.
+`public/index.html` is a minimal interface, with no external dependency beyond a Google Fonts font, to test the API by hand: connect via QR code, follow the connection status live (over WebSocket) and send messages with an attachment. It is not meant for production use - it's a development aid.
 
 ---
 

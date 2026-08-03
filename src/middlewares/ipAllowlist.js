@@ -1,3 +1,6 @@
+// Middleware de restricao por IP/CIDR. Usado tanto pelo Express (rotas
+// HTTP) quanto pelo servidor WebSocket (src/realtime/ws.js), por isso
+// extractIp/isAllowedIp sao exportados separadamente do middleware em si.
 const ipRangeCheck = require('ip-range-check');
 
 const extractIp = (req) => {

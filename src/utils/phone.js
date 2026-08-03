@@ -1,3 +1,6 @@
+// Normalizacao de numeros de telefone e conversao para o formato de chat id
+// que o whatsapp-web.js espera (numero@c.us / id@g.us).
+
 const normalizePhoneNumber = (value) => {
     if (!value) return '';
     let number = String(value).replace(/[^0-9]/g, '');

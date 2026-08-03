@@ -1,6 +1,9 @@
 const { normalizePhoneNumber } = require('../utils/phone');
 const { requireReadyClient } = require('../utils/client');
 
+// Controller de contatos: listar, consultar detalhes/foto/"sobre",
+// bloquear/desbloquear e resolver numero de telefone -> id do WhatsApp.
+
 const serializeContact = (contact) => ({
     id: contact.id?._serialized || contact.id || null,
     number: contact.number,
@@ -12,6 +15,7 @@ const serializeContact = (contact) => ({
     isMyContact: contact.isMyContact,
 });
 
+// GET /api/contacts
 const listContacts = async (req, res, next) => {
     try {
         const client = await requireReadyClient(res);
@@ -23,6 +27,7 @@ const listContacts = async (req, res, next) => {
     }
 };
 
+// GET /api/contacts/:id
 const getContact = async (req, res, next) => {
     try {
         const client = await requireReadyClient(res);
@@ -36,6 +41,7 @@ const getContact = async (req, res, next) => {
     }
 };
 
+// GET /api/contacts/:id/profile-pic
 const getContactPicture = async (req, res, next) => {
     try {
         const client = await requireReadyClient(res);
@@ -48,6 +54,8 @@ const getContactPicture = async (req, res, next) => {
     }
 };
 
+// GET /api/contacts/number/:number - util antes de enviar mensagem: confirma
+// se o numero tem WhatsApp e devolve o id de chat correspondente.
 const getIdByNumber = async (req, res, next) => {
     try {
         const client = await requireReadyClient(res);
@@ -62,6 +70,7 @@ const getIdByNumber = async (req, res, next) => {
     }
 };
 
+// GET /api/contacts/blocked
 const getBlockedContacts = async (req, res, next) => {
     try {
         const client = await requireReadyClient(res);
@@ -73,6 +82,7 @@ const getBlockedContacts = async (req, res, next) => {
     }
 };
 
+// GET /api/contacts/:id/about
 const getContactAbout = async (req, res, next) => {
     try {
         const client = await requireReadyClient(res);
@@ -85,6 +95,7 @@ const getContactAbout = async (req, res, next) => {
     }
 };
 
+// POST /api/contacts/:id/block
 const blockContact = async (req, res, next) => {
     try {
         const client = await requireReadyClient(res);
@@ -99,6 +110,7 @@ const blockContact = async (req, res, next) => {
     }
 };
 
+// POST /api/contacts/:id/unblock
 const unblockContact = async (req, res, next) => {
     try {
         const client = await requireReadyClient(res);

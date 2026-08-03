@@ -20,7 +20,7 @@
 
 <p align="center">🇧🇷 Português · <a href="README.en.md">🇺🇸 English</a></p>
 
-> API REST + WebSocket para automação do WhatsApp Web usando [whatsapp-web.js](https://wwebjs.dev/). Projeto pessoal para controlar uma sessão do WhatsApp via HTTP: enviar mensagens, gerenciar conversas, contatos, grupos, canais e rótulos, com um dashboard simples para testes manuais.
+> API REST + WebSocket para automação do WhatsApp Web usando [whatsapp-web.js](https://wwebjs.dev/). Usada para controlar uma sessão do WhatsApp via HTTP - enviando mensagens e gerenciando conversas, contatos, grupos, canais e rótulos, com um dashboard simples para testes manuais.
 
 ---
 
@@ -42,7 +42,7 @@ Detalhes de cada passo nas seções abaixo.
 
 ## 📌 Visão Geral
 
-A API sobe um cliente `whatsapp-web.js` (Puppeteer + WhatsApp Web) e expõe suas capacidades via REST, com um canal WebSocket para eventos em tempo real (QR code, autenticação, mudança de estado). O código é escrito inteiramente em inglês (identificadores, rotas, corpo das respostas), com comentários em português nos pontos que exigem contexto adicional.
+A API sobe um cliente `whatsapp-web.js` (Puppeteer + WhatsApp Web) e expõe suas capacidades via REST, com um canal WebSocket para eventos em tempo real (QR code, autenticação, mudança de estado).
 
 ---
 
@@ -161,7 +161,7 @@ whatsapp-web-api/
 ## 📐 Regras da construção do projeto
 
 - Identificadores, rotas, corpo de requisição/resposta e mensagens de log ficam em inglês.
-- Comentários no código ficam em português, reservados para decisões não óbvias — o "porquê", não o "o quê".
+- Comentários no código ficam em português, reservados para decisões não óbvias - o "porquê", não o "o quê".
 - O texto do dashboard (`public/index.html`) fica em português: é uma ferramenta de teste manual para o próprio autor, não faz parte do contrato da API.
 - Nenhuma rota duplicada: cada recurso tem um único caminho em inglês (sem aliases em português).
 - Nenhuma credencial é commitada: `.env` fica fora do repositório, só `.env.example` é versionado.
@@ -171,17 +171,45 @@ whatsapp-web-api/
 ## ⚙️ Requisitos
 
 - Node.js >= 18
-- Google Chrome ou Chromium instalado (o Puppeteer também baixa um Chromium próprio, mas usar o do sistema evita downloads grandes)
+- Google Chrome ou Chromium instalado (o Puppeteer também baixa um Chromium próprio na instalação, mas usar o do sistema evita um download grande e reaproveita atualizações do navegador)
 
 ---
 
 ## 🔧 Instalação
 
+### Windows (PowerShell ou CMD)
+
+```powershell
+git clone https://github.com/lucas-h-rosa/whatsapp-web-api.git
+cd whatsapp-web-api
+npm install
+copy .env.example .env
+```
+
+Se já tiver o Google Chrome instalado, aponte `PUPPETEER_EXECUTABLE_PATH` no `.env` para o executável (normalmente `C:\Program Files\Google\Chrome\Application\chrome.exe`) - evita baixar o Chromium do Puppeteer de novo a cada `npm install`.
+
+### Linux / macOS
+
 ```bash
 git clone https://github.com/lucas-h-rosa/whatsapp-web-api.git
 cd whatsapp-web-api
 npm install
+cp .env.example .env
 ```
+
+No Linux, o Chromium baixado pelo Puppeteer depende de algumas bibliotecas do sistema que nem toda distro traz por padrão. Se o `npm start` falhar ao abrir o navegador (erro do tipo `error while loading shared libraries`), instale-as antes de tentar de novo:
+
+```bash
+# Debian/Ubuntu
+sudo apt install -y libnss3 libatk1.0-0 libatk-bridge2.0-0 libcups2 libxcomposite1 \
+  libxdamage1 libxfixes3 libxrandr2 libgbm1 libasound2 libpangocairo-1.0-0
+
+# Fedora
+sudo dnf install -y nss atk at-spi2-atk cups-libs libXcomposite libXdamage \
+  libXfixes libXrandr mesa-libgbm alsa-lib pango
+```
+
+Se preferir usar o Chrome/Chromium já instalado no sistema em vez do baixado pelo Puppeteer, aponte `PUPPETEER_EXECUTABLE_PATH` no `.env` (ex.: `/usr/bin/google-chrome` ou `/usr/bin/chromium`).
 
 ---
 
@@ -214,7 +242,21 @@ Crie `.env` a partir de `.env.example`:
 npm start
 ```
 
-Na primeira execução, acesse o dashboard e escaneie o QR Code com o WhatsApp do celular (Aparelhos conectados → Conectar um aparelho).
+Funciona igual no Windows, Linux e macOS - o `npm start` só roda `node index.js`. Na primeira execução, acesse o dashboard e escaneie o QR Code com o WhatsApp do celular (Aparelhos conectados → Conectar um aparelho). Para encerrar, `Ctrl+C` no terminal: o servidor recebe o sinal, fecha a conexão HTTP e o navegador do Puppeteer antes de sair, em vez de matar o processo abruptamente.
+
+Para manter a API rodando em segundo plano (fora de uma janela de terminal aberta):
+
+```powershell
+# Windows (PowerShell) - roda como job em background da sessão atual
+Start-Process node -ArgumentList "index.js" -WorkingDirectory . -WindowStyle Hidden
+```
+
+```bash
+# Linux/macOS - com um gerenciador de processos como o PM2
+npm install -g pm2
+pm2 start index.js --name whatsapp-web-api
+pm2 logs whatsapp-web-api
+```
 
 ---
 
@@ -249,7 +291,7 @@ Se `API_KEY` estiver definida no `.env`, toda rota sob `/api` exige o header `x-
 
 ## 🖥️ Dashboard de Testes
 
-`public/index.html` é uma interface mínima, sem dependências externas além de uma fonte do Google Fonts, para testar a API manualmente: conectar via QR Code, acompanhar o status em tempo real (via WebSocket) e enviar mensagens com anexo. Não é pensada para uso em produção — é uma ferramenta de apoio ao desenvolvimento.
+`public/index.html` é uma interface mínima, sem dependências externas além de uma fonte do Google Fonts, para testar a API manualmente: conectar via QR Code, acompanhar o status em tempo real (via WebSocket) e enviar mensagens com anexo. Não é pensada para uso em produção - é uma ferramenta de apoio ao desenvolvimento.
 
 ---
 

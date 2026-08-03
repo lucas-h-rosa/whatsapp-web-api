@@ -1,5 +1,10 @@
+// Controller de conversas: listar, detalhar e acoes de organizacao (fixar,
+// arquivar, silenciar, foto).
 const { requireReadyClient } = require('../utils/client');
 
+// Reduz o objeto Chat da lib aos campos que o dashboard/API realmente usam,
+// em vez de devolver a instancia inteira (que carrega metodos e referencias
+// internas do Puppeteer, nao serializaveis em JSON de forma segura).
 const serializeChat = (chat) => ({
     id: chat.id?._serialized || null,
     name: chat.name,
@@ -12,6 +17,7 @@ const serializeChat = (chat) => ({
     isReadOnly: chat.isReadOnly,
 });
 
+// GET /api/chats
 const listChats = async (req, res, next) => {
     try {
         const client = await requireReadyClient(res);
@@ -23,6 +29,7 @@ const listChats = async (req, res, next) => {
     }
 };
 
+// GET /api/chats/:id
 const getChat = async (req, res, next) => {
     try {
         const client = await requireReadyClient(res);
@@ -36,6 +43,7 @@ const getChat = async (req, res, next) => {
     }
 };
 
+// POST /api/chats/:id/pin
 const pinChat = async (req, res, next) => {
     try {
         const client = await requireReadyClient(res);
@@ -48,6 +56,7 @@ const pinChat = async (req, res, next) => {
     }
 };
 
+// POST /api/chats/:id/unpin
 const unpinChat = async (req, res, next) => {
     try {
         const client = await requireReadyClient(res);
@@ -60,6 +69,7 @@ const unpinChat = async (req, res, next) => {
     }
 };
 
+// POST /api/chats/:id/archive
 const archiveChat = async (req, res, next) => {
     try {
         const client = await requireReadyClient(res);
@@ -72,6 +82,7 @@ const archiveChat = async (req, res, next) => {
     }
 };
 
+// POST /api/chats/:id/unarchive
 const unarchiveChat = async (req, res, next) => {
     try {
         const client = await requireReadyClient(res);
@@ -84,6 +95,8 @@ const unarchiveChat = async (req, res, next) => {
     }
 };
 
+// POST /api/chats/:id/mute - "until" opcional define ate quando silenciar;
+// sem ele, a lib usa o padrao dela (silenciar indefinidamente).
 const muteChat = async (req, res, next) => {
     try {
         const client = await requireReadyClient(res);
@@ -98,6 +111,7 @@ const muteChat = async (req, res, next) => {
     }
 };
 
+// POST /api/chats/:id/unmute
 const unmuteChat = async (req, res, next) => {
     try {
         const client = await requireReadyClient(res);
@@ -110,6 +124,7 @@ const unmuteChat = async (req, res, next) => {
     }
 };
 
+// GET /api/chats/:id/picture
 const getChatPicture = async (req, res, next) => {
     try {
         const client = await requireReadyClient(res);

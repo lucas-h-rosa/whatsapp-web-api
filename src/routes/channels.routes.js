@@ -1,3 +1,5 @@
+// Rotas de canais (WhatsApp Channels): listar, criar, seguir/deixar de
+// seguir e buscar. Montadas em /api/channels.
 const express = require('express');
 const channels = require('../controllers/channels.controller');
 

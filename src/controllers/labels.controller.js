@@ -1,5 +1,8 @@
+// Controller de rotulos (labels do WhatsApp Business): listar rotulos e
+// associa-los/desassocia-los de conversas.
 const { requireReadyClient } = require('../utils/client');
 
+// GET /api/labels
 const list = async (req, res, next) => {
     try {
         const client = await requireReadyClient(res);
@@ -11,6 +14,7 @@ const list = async (req, res, next) => {
     }
 };
 
+// GET /api/labels/:id
 const getLabel = async (req, res, next) => {
     try {
         const client = await requireReadyClient(res);
@@ -24,6 +28,7 @@ const getLabel = async (req, res, next) => {
     }
 };
 
+// GET /api/labels/:id/chats
 const getLabelChats = async (req, res, next) => {
     try {
         const client = await requireReadyClient(res);
@@ -36,6 +41,7 @@ const getLabelChats = async (req, res, next) => {
     }
 };
 
+// GET /api/labels/chat/:chatId
 const getChatLabels = async (req, res, next) => {
     try {
         const client = await requireReadyClient(res);
@@ -48,6 +54,8 @@ const getChatLabels = async (req, res, next) => {
     }
 };
 
+// PUT /api/labels/chats/:chatId - substitui o conjunto de rotulos do chat
+// pela lista enviada em labelIds.
 const saveChatLabels = async (req, res, next) => {
     try {
         const client = await requireReadyClient(res);

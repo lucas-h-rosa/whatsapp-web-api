@@ -3,6 +3,9 @@ const { normalizePhoneNumber } = require('../utils/phone');
 const { requireReadyClient } = require('../utils/client');
 const { saveFile, removeFile } = require('../utils/files');
 
+// Controller de grupos: criar/entrar, gerenciar participantes, assunto,
+// descricao, convite e configuracoes.
+
 const toIdList = (value) => {
     if (!value) return [];
     if (Array.isArray(value)) return value;
@@ -19,6 +22,9 @@ const toParticipantIds = (list) =>
         })
         .filter(Boolean);
 
+// Confere que o chat existe e e mesmo um grupo antes de qualquer operacao
+// especifica de grupo (adicionar participante, mudar assunto etc.) -
+// evita que essas rotas sejam usadas por engano num chat individual.
 const requireGroup = async (client, id) => {
     const chat = await client.getChatById(id);
     if (!chat || !chat.isGroup) {
@@ -29,6 +35,7 @@ const requireGroup = async (client, id) => {
     return chat;
 };
 
+// POST /api/groups/create
 const createGroup = async (req, res, next) => {
     try {
         const client = await requireReadyClient(res);
@@ -43,6 +50,7 @@ const createGroup = async (req, res, next) => {
     }
 };
 
+// POST /api/groups/:id/add
 const addParticipants = async (req, res, next) => {
     try {
         const client = await requireReadyClient(res);
@@ -58,6 +66,7 @@ const addParticipants = async (req, res, next) => {
     }
 };
 
+// POST /api/groups/:id/remove
 const removeParticipants = async (req, res, next) => {
     try {
         const client = await requireReadyClient(res);
@@ -73,6 +82,7 @@ const removeParticipants = async (req, res, next) => {
     }
 };
 
+// POST /api/groups/:id/promote
 const promoteParticipants = async (req, res, next) => {
     try {
         const client = await requireReadyClient(res);
@@ -88,6 +98,7 @@ const promoteParticipants = async (req, res, next) => {
     }
 };
 
+// POST /api/groups/:id/demote
 const demoteParticipants = async (req, res, next) => {
     try {
         const client = await requireReadyClient(res);
@@ -103,6 +114,7 @@ const demoteParticipants = async (req, res, next) => {
     }
 };
 
+// POST /api/groups/:id/subject
 const setSubject = async (req, res, next) => {
     try {
         const client = await requireReadyClient(res);
@@ -118,6 +130,7 @@ const setSubject = async (req, res, next) => {
     }
 };
 
+// POST /api/groups/:id/description
 const setDescription = async (req, res, next) => {
     try {
         const client = await requireReadyClient(res);
@@ -132,6 +145,7 @@ const setDescription = async (req, res, next) => {
     }
 };
 
+// GET /api/groups/:id/invite
 const getInvite = async (req, res, next) => {
     try {
         const client = await requireReadyClient(res);
@@ -145,6 +159,8 @@ const getInvite = async (req, res, next) => {
     }
 };
 
+// POST /api/groups/:id/revoke-invite - invalida o codigo de convite atual e
+// gera um novo (qualquer link antigo compartilhado deixa de funcionar).
 const revokeInvite = async (req, res, next) => {
     try {
         const client = await requireReadyClient(res);
@@ -158,6 +174,7 @@ const revokeInvite = async (req, res, next) => {
     }
 };
 
+// POST /api/groups/join/:code
 const joinByCode = async (req, res, next) => {
     try {
         const client = await requireReadyClient(res);
@@ -171,6 +188,8 @@ const joinByCode = async (req, res, next) => {
     }
 };
 
+// POST /api/groups/:id/settings - so aplica as flags realmente enviadas no
+// body, entao um settings parcial nao mexe nas demais configuracoes.
 const configureGroup = async (req, res, next) => {
     try {
         const client = await requireReadyClient(res);
@@ -194,6 +213,7 @@ const configureGroup = async (req, res, next) => {
     }
 };
 
+// POST /api/groups/:id/leave
 const leaveGroup = async (req, res, next) => {
     try {
         const client = await requireReadyClient(res);
@@ -207,6 +227,7 @@ const leaveGroup = async (req, res, next) => {
     }
 };
 
+// GET /api/groups/:id/participants
 const getParticipants = async (req, res, next) => {
     try {
         const client = await requireReadyClient(res);
@@ -219,6 +240,7 @@ const getParticipants = async (req, res, next) => {
     }
 };
 
+// GET /api/groups/:id/picture
 const getGroupPicture = async (req, res, next) => {
     try {
         const client = await requireReadyClient(res);
@@ -231,6 +253,7 @@ const getGroupPicture = async (req, res, next) => {
     }
 };
 
+// POST /api/groups/:id/picture
 const setGroupPicture = async (req, res, next) => {
     try {
         const client = await requireReadyClient(res);
@@ -259,6 +282,7 @@ const setGroupPicture = async (req, res, next) => {
     }
 };
 
+// DELETE /api/groups/:id/picture
 const removeGroupPicture = async (req, res, next) => {
     try {
         const client = await requireReadyClient(res);

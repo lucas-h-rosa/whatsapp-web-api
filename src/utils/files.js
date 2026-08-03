@@ -1,3 +1,7 @@
+// Helpers de arquivo temporario para upload de midia. O fluxo tipico e
+// saveFile -> MessageMedia.fromFilePath -> removeFile, usado pelos
+// controllers de mensagens, grupos e perfil sempre que a midia vem de
+// upload (multipart) em vez de uma mediaUrl.
 const os = require('os');
 const path = require('path');
 const fs = require('fs/promises');

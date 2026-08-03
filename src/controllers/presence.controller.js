@@ -1,5 +1,8 @@
+// Controller de presenca: define o status online/offline da conta conectada
+// (visivel para os contatos como "online agora").
 const { requireReadyClient } = require('../utils/client');
 
+// POST /api/presence
 const setPresence = async (req, res, next) => {
     try {
         // presenca online/offline nao exige um estado especifico da conexao,

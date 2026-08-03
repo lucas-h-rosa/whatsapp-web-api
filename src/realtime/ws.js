@@ -1,3 +1,7 @@
+// Servidor WebSocket "sem rota": qualquer cliente conectado recebe o mesmo
+// broadcast (o dashboard e o unico consumidor hoje, mas nada impede varias
+// abas abertas ao mesmo tempo). Reusa o mesmo allowlist de IP das rotas
+// HTTP para manter as duas superficies protegidas da mesma forma.
 const WebSocket = require('ws');
 const { extractIp, isAllowedIp } = require('../middlewares/ipAllowlist');
 const { normalizeState } = require('../utils/waState');
