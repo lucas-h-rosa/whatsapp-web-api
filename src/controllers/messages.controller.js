@@ -26,7 +26,7 @@ const CONTENT_TYPE_KEYS = [
     'conversation', 'extendedTextMessage', 'imageMessage', 'videoMessage', 'audioMessage',
     'documentMessage', 'stickerMessage', 'locationMessage', 'liveLocationMessage',
     'contactMessage', 'contactsArrayMessage', 'pollCreationMessage', 'pollCreationMessageV2',
-    'pollCreationMessageV3', 'reactionMessage',
+    'pollCreationMessageV3', 'reactionMessage', 'pinInChatMessage', 'protocolMessage',
 ];
 const MEDIA_TYPE_KEYS = ['imageMessage', 'videoMessage', 'audioMessage', 'documentMessage', 'stickerMessage'];
 
