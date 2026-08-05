@@ -1,4 +1,4 @@
-# 💬 WhatsApp Web.js API
+# 💬 WhatsApp API
 
 <p align="center">
   <a href="https://github.com/lucas-h-rosa/whatsapp-web-api">
@@ -20,7 +20,7 @@
 
 <p align="center">🇧🇷 Português · <a href="README.en.md">🇺🇸 English</a></p>
 
-> API REST + WebSocket para automação do WhatsApp Web usando [whatsapp-web.js](https://wwebjs.dev/). Usada para controlar uma sessão do WhatsApp via HTTP - enviando mensagens e gerenciando conversas, contatos, grupos, canais e rótulos, com um dashboard simples para testes manuais.
+> API REST + WebSocket para automação do WhatsApp usando [Baileys](https://baileys.wiki/) - fala o protocolo nativo do WhatsApp (multi-device) direto por WebSocket, sem abrir navegador. Usada para controlar uma sessão do WhatsApp via HTTP - enviando mensagens e gerenciando conversas, contatos, grupos, canais e rótulos, com um dashboard simples para testes manuais.
 
 ---
 
@@ -42,22 +42,26 @@ Detalhes de cada passo nas seções abaixo.
 
 ## 📌 Visão Geral
 
-A API sobe um cliente `whatsapp-web.js` (Puppeteer + WhatsApp Web) e expõe suas capacidades via REST, com um canal WebSocket para eventos em tempo real (QR code, autenticação, mudança de estado).
+A API sobe um socket [Baileys](https://baileys.wiki/) (protocolo nativo do WhatsApp, sem Puppeteer/Chrome) e expõe suas capacidades via REST, com um canal WebSocket para eventos em tempo real (QR code, autenticação, mudança de estado).
+
+O Baileys é um cliente de protocolo puro - ele não guarda chats/contatos/histórico de mensagens sozinho, só recebe eventos conforme chegam. Este projeto persiste esses eventos num arquivo SQLite local (`storage/whatsapp.db`) para que endpoints como "listar chats" ou "histórico de uma conversa" continuem funcionando entre reinícios do servidor. Grupos são a exceção: participantes/assunto/descrição são sempre consultados ao vivo no protocolo, não dependem dessa store.
 
 ---
 
 ## ✨ Funcionalidades
 
-- **Sessão:** status, QR Code, start/stop/reconnect/logout, pairing code, limpeza de sessão e cache.
-- **Mensagens:** texto, mídia (upload ou URL), localização, contato, enquete, responder, encaminhar, reagir, editar, apagar, favoritar, fixar, marcar lida/não lida, baixar mídia, buscar mensagens.
+- **Sessão:** status, QR Code, start/stop/reconnect/logout, pairing code, limpeza de sessão e dados locais.
+- **Mensagens:** texto, mídia (upload ou URL), localização, contato, enquete (criar e ler votos), responder, encaminhar, reagir, editar, apagar, favoritar, fixar, marcar lida/não lida, baixar mídia, buscar mensagens.
 - **Conversas:** listar, detalhar, fixar/arquivar/silenciar, foto.
-- **Contatos:** listar, "sobre", foto, bloquear/desbloquear, resolver número → id.
+- **Contatos:** listar, "sobre", foto, bloquear/desbloquear, resolver número → JID.
 - **Grupos:** criar/entrar, adicionar/remover/promover/rebaixar participantes, assunto/descrição, convite/revogação, configurações, foto.
-- **Canais:** listar, criar, seguir/deixar de seguir, buscar.
-- **Rótulos:** listar, rótulos de um chat, chats de um rótulo, salvar rótulos em um chat.
-- **Presença:** status online/offline e indicador de "digitando".
+- **Canais:** listar (seguidos), criar, seguir/deixar de seguir.
+- **Rótulos:** listar, rótulos de um chat, chats de um rótulo, salvar rótulos em um chat (contas WhatsApp Business).
+- **Presença:** status online/offline da conta e indicador de "digitando" por conversa.
 - **WebSocket:** eventos de QR, autenticação, estado da conexão e desconexão.
 - **Swagger/OpenAPI** completo em `/docs`.
+
+Duas funcionalidades não estão disponíveis nesta versão porque a biblioteca não expõe um jeito público e estável de fazê-las: votar programaticamente numa enquete (`POST /api/messages/poll/vote`) e buscar canais públicos (`GET /api/channels/search`) - ambas retornam `501`. Ver [Limitações conhecidas](#-limitações-conhecidas).
 
 ---
 
@@ -74,6 +78,7 @@ A API sobe um cliente `whatsapp-web.js` (Puppeteer + WhatsApp Web) e expõe suas
 - [Endpoints Principais](#-endpoints-principais)
 - [Autenticação da API](#-autenticação-da-api)
 - [Dashboard de Testes](#-dashboard-de-testes)
+- [Limitações conhecidas](#-limitações-conhecidas)
 - [Quando parar de funcionar](#-quando-parar-de-funcionar)
 - [Avisos](#-avisos)
 - [Autor](#-autor)
@@ -90,19 +95,19 @@ whatsapp-web-api/
 ├── .env.example
 ├── docs/
 │   └── openapi.json         # Especificação OpenAPI 3 servida em /docs
-├── patches/
-│   └── whatsapp-web.js+*.patch  # Correção aplicada na lib via patch-package (ver "Quando parar de funcionar")
 ├── public/
 │   └── index.html            # Dashboard de testes (HTML + CSS + JS puro)
 └── src/
     ├── app.js                 # App Express: middlewares, rotas, Swagger, erros
-    ├── server.js               # HTTP server + inicialização do WebSocket e do cliente WhatsApp
+    ├── server.js               # HTTP server + inicialização do WebSocket, store e cliente Baileys
     ├── config/
     │   └── env.js                # Leitura e validação do .env
     ├── controllers/               # Um controller por recurso da API
     ├── routes/                     # Um router por recurso, agregados em routes/index.js
     ├── services/
-    │   └── whatsapp.service.js       # Ciclo de vida do cliente whatsapp-web.js
+    │   └── whatsapp.service.js       # Ciclo de vida do socket Baileys
+    ├── store/
+    │   └── whatsappStore.js           # Espelho local (SQLite) de chats/contatos/mensagens/rótulos
     ├── realtime/
     │   └── ws.js                      # Servidor WebSocket, propaga eventos do service
     ├── middlewares/
@@ -111,16 +116,16 @@ whatsapp-web-api/
     │   └── errorHandler.js               # Handler central de erros
     └── utils/
         ├── client.js                      # Guarda de "cliente pronto", usada pelos controllers
-        ├── phone.js                        # Normalização de números e IDs de chat
-        ├── files.js                        # Upload/limpeza de arquivos temporários
+        ├── phone.js                        # Normalização de números e JIDs
         ├── delay.js                        # Promise de espera (usada no rate-limit de envio)
-        └── waState.js                      # Normaliza os estados do whatsapp-web.js
+        └── waState.js                      # Normaliza os estados internos do service
 ```
 
 ### Organização
 
-- **Controllers** → validam a requisição e traduzem para chamadas do `whatsapp-web.js`.
-- **Services** → dona do ciclo de vida do cliente WhatsApp (único por processo).
+- **Controllers** → validam a requisição e traduzem para chamadas do socket Baileys (ou da store local, para consultas).
+- **Services** → dona do ciclo de vida do socket WhatsApp (único por processo).
+- **Store** → persistência local dos dados que só chegam via evento (o Baileys não tem RPC de "me devolva tudo").
 - **Routes** → mapeiam os endpoints REST, um arquivo por recurso.
 - **Middlewares** → API key, allowlist de IP e tratamento de erros.
 - **Realtime** → replica os eventos do `WhatsAppService` para todos os clientes WebSocket conectados.
@@ -132,15 +137,16 @@ whatsapp-web-api/
 | Arquivo | Função |
 | ------ | ------ |
 | `src/app.js` | Monta o Express: CORS, allowlist de IP, upload, estáticos, Swagger e roteamento da API. |
-| `src/server.js` | Sobe o servidor HTTP, o WebSocket e inicializa o cliente WhatsApp. |
+| `src/server.js` | Sobe o servidor HTTP, o WebSocket, a store local e inicializa o socket Baileys. |
 | `src/config/env.js` | Lê e valida as variáveis de ambiente, com defaults sensatos. |
-| `src/services/whatsapp.service.js` | Cria/destrói o `Client` do `whatsapp-web.js`, expõe estado e emite eventos. |
+| `src/services/whatsapp.service.js` | Cria/destrói o socket Baileys, expõe estado e emite eventos. |
+| `src/store/whatsappStore.js` | SQLite local: chats, contatos, mensagens e rótulos, populados pelos eventos do Baileys. |
 | `src/realtime/ws.js` | Servidor WebSocket: broadcast de QR, autenticação, estado e desconexão. |
 | `src/controllers/*.controller.js` | Um controller por recurso (messages, chats, contacts, groups, channels, labels, profile, presence, session). |
 | `src/routes/*.routes.js` | Um router por recurso, todos agregados em `src/routes/index.js`. |
 | `src/middlewares/apiKey.js` | Bloqueia requisições sem `x-api-key` válida, quando `API_KEY` está configurada. |
 | `src/middlewares/ipAllowlist.js` | Bloqueia requisições de IPs fora da lista permitida. |
-| `src/utils/waState.js` | Normaliza os estados brutos da lib para um conjunto fixo em inglês. |
+| `src/utils/waState.js` | Normaliza os estados internos (`CONNECTED`/`CONNECTING`/`DISCONNECTED`) para um conjunto fixo em inglês. |
 
 ---
 
@@ -150,7 +156,9 @@ whatsapp-web-api/
 
 **Web:** Express 5, `ws` (WebSocket), `cors`, `express-fileupload`
 
-**WhatsApp:** [whatsapp-web.js](https://wwebjs.dev/) (Puppeteer + WhatsApp Web)
+**WhatsApp:** [Baileys](https://baileys.wiki/) (protocolo nativo, sem Puppeteer/Chrome)
+
+**Persistência local:** SQLite (`better-sqlite3`)
 
 **Documentação:** `swagger-ui-express` + OpenAPI 3
 
@@ -173,7 +181,8 @@ whatsapp-web-api/
 ## ⚙️ Requisitos
 
 - Node.js >= 18
-- Google Chrome ou Chromium instalado (o Puppeteer também baixa um Chromium próprio na instalação, mas usar o do sistema evita um download grande e reaproveita atualizações do navegador)
+
+Sem mais nada além disso - diferente de versões anteriores baseadas em `whatsapp-web.js`, não é preciso ter Chrome/Chromium instalado. O Baileys fala o protocolo do WhatsApp diretamente, sem abrir navegador.
 
 ---
 
@@ -188,8 +197,6 @@ npm install
 copy .env.example .env
 ```
 
-Se já tiver o Google Chrome instalado, aponte `PUPPETEER_EXECUTABLE_PATH` no `.env` para o executável (normalmente `C:\Program Files\Google\Chrome\Application\chrome.exe`) - evita baixar o Chromium do Puppeteer de novo a cada `npm install`.
-
 ### Linux / macOS
 
 ```bash
@@ -199,19 +206,7 @@ npm install
 cp .env.example .env
 ```
 
-No Linux, o Chromium baixado pelo Puppeteer depende de algumas bibliotecas do sistema que nem toda distro traz por padrão. Se o `npm start` falhar ao abrir o navegador (erro do tipo `error while loading shared libraries`), instale-as antes de tentar de novo:
-
-```bash
-# Debian/Ubuntu
-sudo apt install -y libnss3 libatk1.0-0 libatk-bridge2.0-0 libcups2 libxcomposite1 \
-  libxdamage1 libxfixes3 libxrandr2 libgbm1 libasound2 libpangocairo-1.0-0
-
-# Fedora
-sudo dnf install -y nss atk at-spi2-atk cups-libs libXcomposite libXdamage \
-  libXfixes libXrandr mesa-libgbm alsa-lib pango
-```
-
-Se preferir usar o Chrome/Chromium já instalado no sistema em vez do baixado pelo Puppeteer, aponte `PUPPETEER_EXECUTABLE_PATH` no `.env` (ex.: `/usr/bin/google-chrome` ou `/usr/bin/chromium`).
+Em ambos, `better-sqlite3` (usado pela store local) instala um binário nativo pré-compilado para a maioria das plataformas comuns - se o `npm install` falhar tentando compilar do zero, confira se há um toolchain de build C++ disponível (`build-essential` no Debian/Ubuntu, Visual Studio Build Tools no Windows).
 
 ---
 
@@ -230,13 +225,8 @@ Crie `.env` a partir de `.env.example`:
 | `FILE_UPLOAD_MAX_BYTES` | `10485760` | Limite de tamanho de upload (bytes) |
 | `TRUST_PROXY` | `false` | Habilite se a API estiver atrás de um proxy reverso |
 | `CORS_ORIGINS` | vazio | Origens permitidas, separadas por vírgula, ou `*` para liberar geral |
-| `PUPPETEER_HEADLESS` | `true` | Roda o Chrome sem interface gráfica |
-| `PUPPETEER_ARGS` | `--no-sandbox,--disable-setuid-sandbox` | Flags extras do Chrome, separadas por vírgula |
-| `PUPPETEER_EXECUTABLE_PATH` | vazio | Caminho de um Chrome/Chromium customizado |
-| `WWEBJS_AUTH_PATH` | `./session` | Onde a sessão autenticada é persistida |
-| `WWEBJS_CACHE_PATH` | `./.wwebjs_cache` | Cache de versão do WhatsApp Web usado pela lib |
-| `WEB_VERSION` | vazio | Fixa uma versão específica do WhatsApp Web (ex.: `2.3000.1023204171`) em vez da mais recente. Mitigação para quando uma atualização do WhatsApp quebra a `whatsapp-web.js` - ver [Quando parar de funcionar](#-quando-parar-de-funcionar) |
-| `WEB_VERSION_CACHE_URL` | acervo do wppconnect-team | Template de URL (com `{version}`) usado para baixar o HTML da versão fixada em `WEB_VERSION` |
+| `WHATSAPP_SESSION_PATH` | `./session` | Onde as credenciais da sessão (chaves Signal) são persistidas |
+| `WHATSAPP_DB_PATH` | `./storage/whatsapp.db` | Arquivo SQLite com o espelho local de chats/contatos/mensagens/rótulos |
 
 ---
 
@@ -246,7 +236,7 @@ Crie `.env` a partir de `.env.example`:
 npm start
 ```
 
-Funciona igual no Windows, Linux e macOS - o `npm start` só roda `node index.js`. Na primeira execução, acesse o dashboard e escaneie o QR Code com o WhatsApp do celular (Aparelhos conectados → Conectar um aparelho). Para encerrar, `Ctrl+C` no terminal: o servidor recebe o sinal, fecha a conexão HTTP e o navegador do Puppeteer antes de sair, em vez de matar o processo abruptamente.
+Funciona igual no Windows, Linux e macOS - o `npm start` só roda `node index.js`. Na primeira execução, acesse o dashboard e escaneie o QR Code com o WhatsApp do celular (Aparelhos conectados → Conectar um aparelho). Para encerrar, `Ctrl+C` no terminal: o servidor recebe o sinal, fecha a conexão HTTP e o socket do Baileys antes de sair, em vez de matar o processo abruptamente.
 
 Para manter a API rodando em segundo plano (fora de uma janela de terminal aberta):
 
@@ -268,12 +258,12 @@ pm2 logs whatsapp-web-api
 
 | Método | Rota | Descrição |
 | ------ | ---- | --------- |
-| GET | `/api/status` | Status da sessão (`connected`/`connecting`/`waiting`/`disconnected`) |
+| GET | `/api/status` | Status da sessão (`connected`/`connecting`/`disconnected`) |
 | GET | `/api/health` | Health check simples, sem autenticação por API key |
 | GET | `/api/qr` | QR Code atual (PNG) |
 | POST | `/api/start` \| `/stop` \| `/reconnect` \| `/logout` | Controle do ciclo de vida da sessão |
 | POST | `/api/messages/send` | Enviar mensagem (texto, mídia, localização, enquete ou contato) |
-| POST | `/api/messages/reply` \| `/forward` \| `/react` \| `/edit` \| `/delete` | Ações sobre uma mensagem existente |
+| POST | `/api/messages/reply` \| `/forward` \| `/react` \| `/edit` \| `/delete` | Ações sobre uma mensagem existente (exigem `chatId` + `messageId`) |
 | GET | `/api/messages/chat/{chatId}` | Mensagens recentes de um chat |
 | GET | `/api/messages/search` | Busca de mensagens por texto |
 | GET | `/api/chats` | Listar conversas |
@@ -299,23 +289,33 @@ Se `API_KEY` estiver definida no `.env`, toda rota sob `/api` exige o header `x-
 
 ---
 
+## 🚧 Limitações conhecidas
+
+Diferenças em relação a uma versão baseada em `whatsapp-web.js`, causadas pelo Baileys ser um cliente de protocolo puro (sem Store de navegador nem RPCs que o WhatsApp Web em si não expõe):
+
+- **Ações sobre mensagens exigem `chatId`.** Responder, encaminhar, reagir, editar, apagar, favoritar e fixar uma mensagem agora pedem `chatId` junto com `messageId` (no corpo, ou `?chatId=` nas rotas `GET`). O protocolo do WhatsApp não tem conceito de "mensagem" sem o chat a que ela pertence.
+- **Só mensagens vistas desde que o servidor está conectado ficam disponíveis** para essas ações e para `GET /api/messages/message/{id}`, `/media` e `/poll/{id}/votes` - elas vêm da store local (`storage/whatsapp.db`), não de uma busca no servidor do WhatsApp.
+- **Votar numa enquete programaticamente não está disponível** (`POST /api/messages/poll/vote` retorna `501`) - o Baileys não expõe isso publicamente na versão instalada; ler os votos de outras pessoas (`GET /api/messages/poll/{messageId}/votes`) funciona normalmente.
+- **Busca de canais públicos não está disponível** (`GET /api/channels/search` retorna `501`) pelo mesmo motivo.
+- **`/api/messages/typing` agora é por conversa de verdade** - antes só ligava/desligava a presença global da conta (bug da versão anterior); use `/api/presence` se a intenção é presença online/offline geral.
+
+---
+
 ## 🔧 Quando parar de funcionar
 
 | Sintoma | Causa provável |
 | --- | --- |
 | `WhatsApp client not initialized` | O cliente ainda não terminou de inicializar; aguarde ou chame `POST /api/start` |
-| Status preso em `waiting` | QR Code expirou; abra o dashboard de novo para gerar um novo código |
 | `403` em todas as rotas | Seu IP não está em `WHATSAPP_ALLOWED_IPS` |
 | `401` em todas as rotas `/api` | Falta o header `x-api-key` (ou está errado) |
-| Sessão cai sozinha | O WhatsApp Web pode ter sido desconectado no celular, ou a versão do `whatsapp-web.js` ficou desatualizada frente ao protocolo atual |
-| Vários "Autenticado"/"Cliente pronto" seguidos de "Desconectado: LOGOUT" e o processo trava em loop de erro `EBUSY: resource busy or locked` (Windows) | Bug conhecido e sem correção oficial da `whatsapp-web.js` (ver [#3232](https://github.com/wwebjs/whatsapp-web.js/issues/3232) e [#5682](https://github.com/wwebjs/whatsapp-web.js/issues/5682)): o Chromium às vezes ainda segura um arquivo do próprio perfil no instante em que a lib tenta apagá-lo após um logout. Este projeto já corrige o loop de crash em si (patch em `patches/`). Se a sessão continuar caindo logo após autenticar, o problema é o WhatsApp revogando o dispositivo do lado dele - confira em "Aparelhos conectados" no celular e, se necessário, refaça o pareamento com `POST /api/clear-connections` e um novo QR Code |
-| Erro de 1-2 caracteres ao enviar mensagem ou listar conversas (ex.: `"r"`) | Falha interna da própria página do WhatsApp Web dentro do Puppeteer, causada por uma renomeação de propriedade (`_serialized` → `$1`) que o WhatsApp Web fez em julho/2026 e que a `whatsapp-web.js` ainda não corrigiu oficialmente (ver [PR #201850](https://github.com/wwebjs/whatsapp-web.js/pull/201850), aprovada mas não mesclada). Este projeto já aplica essa correção automaticamente via `patch-package` (pasta `patches/`, executado no `postinstall` do `npm install`) - se ainda assim o erro aparecer, rode `POST /api/clear-connections`, reconecte e, em último caso, fixe uma versão anterior conhecida por funcionar com `WEB_VERSION` no `.env` |
+| Sessão cai sozinha logo após autenticar | O WhatsApp revogou o dispositivo do lado dele (ex.: muitas reconexões seguidas podem disparar isso). Confira em "Aparelhos conectados" no celular e, se necessário, refaça o pareamento com `POST /api/clear-connections` e um novo QR Code |
+| Rota de mensagem existente retorna `404 Message not found` | A mensagem não está na store local - só ficam disponíveis mensagens vistas desde que este servidor está rodando (ver [Limitações conhecidas](#-limitações-conhecidas)) |
 
 ---
 
 ## ⚠️ Avisos
 
-Este projeto usa uma biblioteca não-oficial (`whatsapp-web.js`) que automatiza o WhatsApp Web via navegador. Não é afiliado, endossado ou certificado pela WhatsApp Inc./Meta, e pode parar de funcionar sem aviso caso o WhatsApp altere seu protocolo. Use por sua conta e risco, preferencialmente com um número dedicado a testes/automação.
+Este projeto usa uma biblioteca não-oficial (Baileys) que automatiza o WhatsApp via engenharia reversa do protocolo. Não é afiliado, endossado ou certificado pela WhatsApp Inc./Meta, e pode parar de funcionar sem aviso caso o WhatsApp altere seu protocolo. Use por sua conta e risco, preferencialmente com um número dedicado a testes/automação.
 
 ---
 
