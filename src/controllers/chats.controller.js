@@ -1,5 +1,9 @@
 // Controller de conversas: listar, detalhar e acoes de organizacao (fixar,
-// arquivar, silenciar, foto).
+// arquivar, foto). Silenciar/dessilenciar foi removido (ver historico do
+// git) - passava pela mesma colecao de sincronizacao de app-state
+// (regular_high) que apresentou uma lacuna de chave nesta conta; o campo
+// isMuted continua exposto na leitura (vem passivamente do evento de
+// sincronizacao), so a acao de escrita foi retirada.
 //
 // list/get vem da store local (ver src/store/whatsappStore.js) - o Baileys
 // nao tem um RPC de "me devolva todos os meus chats", so eventos push que a
