@@ -148,6 +148,24 @@ const getChatPicture = async (req, res, next) => {
     }
 };
 
+// DELETE /api/chats/:id - apaga a conversa (so localmente, como o "Apagar
+// conversa" do app - nao existe "apagar para todos" um chat inteiro no
+// protocolo do WhatsApp, so mensagem por mensagem). Remove tambem da store
+// local, ja que o chat deixa de existir.
+const deleteChat = async (req, res, next) => {
+    try {
+        const client = await requireReadyClient(res);
+        if (!client) return;
+        const { id } = req.params;
+        const lastMessages = store.getLastMessageKeys(id, 1);
+        await client.chatModify({ delete: true, lastMessages }, id);
+        store.deleteChat(id);
+        return res.json({ status: 'success' });
+    } catch (err) {
+        return next(err);
+    }
+};
+
 module.exports = {
     listChats,
     getChat,
@@ -158,4 +176,5 @@ module.exports = {
     muteChat,
     unmuteChat,
     getChatPicture,
+    deleteChat,
 };
