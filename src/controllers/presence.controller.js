@@ -1,5 +1,7 @@
 // Controller de presenca: define o status online/offline da conta conectada
-// (visivel para os contatos como "online agora").
+// (visivel para os contatos como "online agora"). Presenca por chat
+// especifico (indicador de "digitando...") fica em
+// messages.controller.js#setTypingPresence.
 const { requireReadyClient } = require('../utils/client');
 
 // POST /api/presence
@@ -13,10 +15,10 @@ const setPresence = async (req, res, next) => {
         const action = (req.body?.action || '').toLowerCase();
         switch (action) {
             case 'online':
-                await client.sendPresenceAvailable();
+                await client.sendPresenceUpdate('available');
                 return res.json({ status: 'success' });
             case 'offline':
-                await client.sendPresenceUnavailable();
+                await client.sendPresenceUpdate('unavailable');
                 return res.json({ status: 'success' });
             default:
                 return res.status(400).json({ status: 'error', message: 'action must be "online" or "offline".' });

@@ -1,10 +1,10 @@
-const { MessageMedia } = require('whatsapp-web.js');
 const { whatsappService } = require('../services/whatsapp.service');
 const { requireReadyClient } = require('../utils/client');
-const { saveFile, removeFile } = require('../utils/files');
 
 // Controller de perfil: dados, nome de exibicao, recado (status) e foto da
-// conta conectada.
+// conta conectada. updateProfilePicture/removeProfilePicture sao as mesmas
+// funcoes usadas para foto de grupo (groups.controller.js) - so muda o JID
+// alvo, que aqui e sempre o da propria conta.
 
 // GET /api/profile
 const getProfile = async (req, res, next) => {
@@ -25,8 +25,8 @@ const setName = async (req, res, next) => {
         if (!client) return;
         const { name } = req.body;
         if (!name) return res.status(400).json({ status: 'error', message: 'name is required.' });
-        const ok = await client.setDisplayName(name);
-        return res.json({ status: ok ? 'success' : 'error' });
+        await client.updateProfileName(name);
+        return res.json({ status: 'success' });
     } catch (err) {
         return next(err);
     }
@@ -40,7 +40,7 @@ const setStatusMessage = async (req, res, next) => {
         if (!client) return;
         const { statusMessage } = req.body;
         if (statusMessage === undefined) return res.status(400).json({ status: 'error', message: 'statusMessage is required.' });
-        await client.setStatus(String(statusMessage));
+        await client.updateProfileStatus(String(statusMessage));
         return res.json({ status: 'success' });
     } catch (err) {
         return next(err);
@@ -53,21 +53,11 @@ const setPicture = async (req, res, next) => {
         const client = await requireReadyClient(res);
         if (!client) return;
 
-        let media = null;
-        if (req.files?.file) {
-            const filePath = await saveFile(req.files.file);
-            try {
-                media = MessageMedia.fromFilePath(filePath);
-            } finally {
-                await removeFile(filePath);
-            }
-        } else if (req.body?.mediaUrl) {
-            media = await MessageMedia.fromUrl(String(req.body.mediaUrl));
-        }
-        if (!media) return res.status(400).json({ status: 'error', message: 'file or mediaUrl is required.' });
+        const upload = req.files?.file ? req.files.file.data : (req.body?.mediaUrl ? { url: String(req.body.mediaUrl) } : null);
+        if (!upload) return res.status(400).json({ status: 'error', message: 'file or mediaUrl is required.' });
 
-        const ok = await client.setProfilePicture(media);
-        return res.json({ status: ok ? 'success' : 'error' });
+        await client.updateProfilePicture(client.user.id, upload);
+        return res.json({ status: 'success' });
     } catch (err) {
         return next(err);
     }
@@ -78,7 +68,7 @@ const removePicture = async (req, res, next) => {
     try {
         const client = await requireReadyClient(res);
         if (!client) return;
-        await client.deleteProfilePicture();
+        await client.removeProfilePicture(client.user.id);
         return res.json({ status: 'success' });
     } catch (err) {
         return next(err);

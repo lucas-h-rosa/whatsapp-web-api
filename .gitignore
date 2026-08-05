@@ -12,9 +12,11 @@ node_modules/
 .env.*
 !.env.example
 
-# Build / cache
-.wwebjs_cache/
+# Sessao do WhatsApp e store local (SQLite)
 session/
+storage/
+
+# Build / cache
 dist/
 build/
 tmp/
