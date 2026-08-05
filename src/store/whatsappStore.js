@@ -278,11 +278,15 @@ async function getChatMessages(chatJid, { limit = 20 } = {}) {
 // markRead, clear, delete): so precisa de key + messageTimestamp, nao da
 // mensagem inteira.
 function getLastMessageKeys(chatJid, limit = 1) {
-    const rows = requireDb().prepare('SELECT chat_jid, message_id, from_me, timestamp FROM messages WHERE chat_jid = ? ORDER BY timestamp DESC LIMIT ?').all(chatJid, limit);
-    return rows.map((row) => ({
-        key: { remoteJid: row.chat_jid, id: row.message_id, fromMe: !!row.from_me },
-        messageTimestamp: row.timestamp,
-    }));
+    const rows = requireDb().prepare('SELECT chat_jid, message_id, from_me, sender, timestamp FROM messages WHERE chat_jid = ? ORDER BY timestamp DESC LIMIT ?').all(chatJid, limit);
+    return rows.map((row) => {
+        const key = { remoteJid: row.chat_jid, id: row.message_id, fromMe: !!row.from_me };
+        // O Baileys exige "participant" numa key de mensagem de grupo que nao e
+        // nossa (chatModify valida isso em archive/delete/markRead) - sem isso,
+        // a chamada falha com "Expected not from me message to have participant".
+        if (!row.from_me && row.sender) key.participant = row.sender;
+        return { key, messageTimestamp: row.timestamp };
+    });
 }
 
 async function searchMessages({ query, chatJid, limit = 20 }) {
