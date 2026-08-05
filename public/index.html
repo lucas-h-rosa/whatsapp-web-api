@@ -32,12 +32,6 @@
 
   body { background: var(--bg); color: var(--text); transition: background 0.2s, color 0.2s; }
 
-  .wa-file-input::file-selector-button {
-    border: none; border-radius: 6px; padding: 0.5rem 0.9rem; margin-right: 0.9rem;
-    background: #eef1f4; color: #204A6F; font-weight: 600; cursor: pointer; font-family: inherit;
-  }
-  [data-wa-theme="dark"] .wa-file-input::file-selector-button { background: #1f2a44; color: #5C9DD6; }
-
   .wa-header { background: var(--surface); border-bottom: 1px solid var(--border); padding: 1rem 2rem; }
   .wa-header-inner { max-width: 1200px; margin: 0 auto; display: flex; align-items: center; justify-content: space-between; gap: 1rem; }
   .wa-title { font-size: 20px; font-weight: 800; letter-spacing: -0.2px; }
@@ -70,7 +64,20 @@
     background: var(--surface); color: var(--text); font-family: inherit;
   }
   .wa-textarea { min-height: 110px; resize: none; }
-  .wa-file { width: 100%; padding: 0.55rem 0.6rem; border: 1px solid var(--border); border-radius: 6px; font-size: 13px; background: var(--surface); color: var(--text); }
+  .wa-file-input-hidden {
+    position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden;
+    clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0;
+  }
+  .wa-file-picker {
+    display: flex; align-items: center; gap: 0.7rem; width: 100%; padding: 0.5rem 0.6rem;
+    border: 1px solid var(--border); border-radius: 6px; background: var(--surface);
+  }
+  .wa-file-picker-btn {
+    border: none; border-radius: 6px; padding: 0.5rem 0.9rem; font-weight: 600; font-size: 13px;
+    cursor: pointer; font-family: inherit; background: #eef1f4; color: #204A6F; flex-shrink: 0;
+  }
+  [data-wa-theme="dark"] .wa-file-picker-btn { background: #1f2a44; color: #5C9DD6; }
+  .wa-file-picker-hint { font-size: 13px; color: var(--text-muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .wa-file-list { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-top: 0.6rem; }
   .wa-file-chip {
     display: inline-flex; align-items: center; gap: 0.5rem; padding: 0.3rem 0.65rem; border-radius: 999px;
@@ -167,7 +174,11 @@
         </div>
         <div>
           <label class="wa-label">Anexar arquivo (opcional)</label>
-          <input type="file" id="file-input" multiple class="wa-file wa-file-input">
+          <div class="wa-file-picker">
+            <button type="button" id="file-picker-btn" class="wa-file-picker-btn">Escolher arquivo</button>
+            <span id="file-picker-hint" class="wa-file-picker-hint">Nenhum arquivo selecionado</span>
+          </div>
+          <input type="file" id="file-input" multiple class="wa-file-input-hidden" tabindex="-1">
           <div id="file-list" class="wa-file-list"></div>
         </div>
         <button type="submit" id="submit-btn" class="wa-submit">Enviar mensagem</button>
@@ -413,6 +424,11 @@
   }
 
   function renderFileList() {
+    const hint = el('file-picker-hint');
+    hint.textContent = state.files.length === 0
+      ? 'Nenhum arquivo selecionado'
+      : (state.files.length === 1 ? state.files[0].name : state.files.length + ' arquivos selecionados');
+
     const container = el('file-list');
     container.innerHTML = '';
     state.files.forEach(function (f, index) {
@@ -432,6 +448,10 @@
       container.appendChild(chip);
     });
   }
+
+  el('file-picker-btn').addEventListener('click', function () {
+    el('file-input').click();
+  });
 
   el('file-input').addEventListener('change', function (e) {
     const incoming = Array.from(e.target.files || []);
