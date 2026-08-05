@@ -148,6 +148,23 @@ class WhatsAppService extends EventEmitter {
         sock.ev.on('messages.upsert', ({ messages }) => {
             for (const msg of messages || []) {
                 store.saveMessage(msg).catch((err) => logger.warn(TAG, `Falha ao gravar mensagem (ignorada): ${err.message}`));
+
+                // Edicao de mensagem chega como um evento proprio (protocolMessage
+                // tipo MESSAGE_EDIT apontando pra key da mensagem original), nao
+                // como uma atualizacao da mensagem original em si - sem isso, ler a
+                // mensagem original de volta continua mostrando o texto de antes da
+                // edicao. Importante: no objeto ao vivo (antes de qualquer
+                // JSON.stringify), enum do protobuf vem como numero (14), nao como a
+                // string "MESSAGE_EDIT" - so vira string depois de serializado.
+                const edit = msg.message?.protocolMessage;
+                const editType = this.baileys.proto.Message.ProtocolMessage.Type.MESSAGE_EDIT;
+                if (edit?.type === editType && edit.key && edit.editedMessage) {
+                    store.getMessage(edit.key.remoteJid, edit.key.id).then((original) => {
+                        if (!original) return;
+                        original.message = edit.editedMessage;
+                        return store.saveMessage(original);
+                    }).catch((err) => logger.warn(TAG, `Falha ao aplicar edicao de mensagem (ignorada): ${err.message}`));
+                }
             }
         });
         // Votos de enquete chegam como patches incrementais (pollUpdates) em
