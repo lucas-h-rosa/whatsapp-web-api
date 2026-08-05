@@ -281,6 +281,14 @@ const sendWithTimeout = async (client, chatId, content, options, timeout) => {
 // Nomes de contato (chat individual) vem da store: um chat 1-para-1 nao tem
 // nome proprio no protocolo do WhatsApp (isso so existe para grupos), o nome
 // de exibicao de uma pessoa sempre vem do contato salvo/pushname dela.
+//
+// A busca por nome de contato e parcial (nao exige bater com o nome salvo
+// carractere por carractere - nomes salvos costumam ter emoji/decoracao,
+// ex.: "Amor🫶"), mas so resolve sozinha quando o resultado e inequivoco: se
+// houver mais de um contato batendo e nenhum for exato, lanca um erro com os
+// nomes candidatos em vez de mandar a mensagem para o primeiro que aparecer -
+// destinatario errado por causa-e-efeito de mensagem privada nao e risco que
+// vale a pena correr so por conveniencia.
 const resolveChatId = (recipient, groupsByJid) => {
     const direct = toChatId(recipient);
     if (direct) return direct;
@@ -288,8 +296,12 @@ const resolveChatId = (recipient, groupsByJid) => {
         const group = Object.values(groupsByJid).find((g) => g.subject === recipient);
         if (group) return group.id;
     }
-    const contact = store.findContactByNameOrNotify(recipient);
-    return contact ? contact.jid : null;
+    const matches = store.findContactsByNameQuery(recipient);
+    if (matches.length === 0) return null;
+    if (matches[0].is_exact || matches.length === 1) return matches[0].jid;
+    const error = new Error(`Ambiguous recipient "${recipient}" - matches: ${matches.map((m) => m.name || m.notify).join(', ')}. Use the exact name or a phone number/JID instead.`);
+    error.ambiguousRecipient = true;
+    throw error;
 };
 
 const requireStoredMessage = async (chatId, messageId, res) => {
@@ -363,7 +375,13 @@ const sendMessage = async (req, res, next) => {
         const results = [];
 
         for (const recipient of recipients) {
-            const chatId = resolveChatId(recipient, groupsByJid);
+            let chatId;
+            try {
+                chatId = resolveChatId(recipient, groupsByJid);
+            } catch (err) {
+                errors.push({ recipient, error: err.message });
+                continue;
+            }
             if (!chatId) {
                 errors.push({ recipient, error: 'Destination not found.' });
                 continue;
@@ -439,7 +457,12 @@ const forwardMessage = async (req, res, next) => {
 
         const needGroupLookup = !toChatId(to);
         const groupsByJid = needGroupLookup ? await client.groupFetchAllParticipating() : null;
-        const destChatId = resolveChatId(to, groupsByJid);
+        let destChatId;
+        try {
+            destChatId = resolveChatId(to, groupsByJid);
+        } catch (err) {
+            return res.status(400).json({ status: 'error', message: err.message });
+        }
         if (!destChatId) return res.status(404).json({ status: 'error', message: 'Destination not found.' });
 
         const sent = await client.sendMessage(destChatId, { forward: original });
