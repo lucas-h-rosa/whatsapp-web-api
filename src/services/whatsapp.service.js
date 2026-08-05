@@ -236,16 +236,31 @@ class WhatsAppService extends EventEmitter {
             this.ready = false;
             this.authenticated = false;
             this.qrCode = null;
-            this.lastState = 'DISCONNECTED';
+            this.client = null;
 
             const statusCode = lastDisconnect?.error?.output?.statusCode;
             const isLoggedOut = statusCode === this.disconnectReason?.loggedOut;
+            const isRestartRequired = statusCode === this.disconnectReason?.restartRequired;
+
+            if (isRestartRequired) {
+                // Passo normal do pareamento: logo apos escanear o QR Code, o
+                // WhatsApp fecha a conexao uma vez de proposito para forcar
+                // reconectar e finalizar o registro do aparelho - nao e uma
+                // desconexao de verdade. Reconecta na hora e nao emite o
+                // evento publico "disconnected" (sem isso, o dashboard exibia
+                // "Voce foi desconectado do WhatsApp" no meio da conexao,
+                // mesmo com tudo indo normalmente).
+                this.lastState = 'CONNECTING';
+                this.emit('state', this.lastState);
+                this.createClient().catch((err) => logger.error(TAG, `Falha ao reconectar apos pareamento: ${err.message}`));
+                return;
+            }
+
+            this.lastState = 'DISCONNECTED';
             const reason = lastDisconnect?.error?.message || `codigo ${statusCode || 'desconhecido'}`;
             logger.warn(TAG, `Desconectado. Motivo: ${reason}${isLoggedOut ? ' (LOGOUT)' : ''}`);
             this.emit('disconnected', isLoggedOut ? 'LOGOUT' : reason);
             this.emit('state', this.lastState);
-
-            this.client = null;
 
             if (isLoggedOut) {
                 // Sessao invalidada de vez (logout feito pelo celular, dispositivo
