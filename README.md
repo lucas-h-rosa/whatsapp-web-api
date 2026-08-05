@@ -52,7 +52,7 @@ O Baileys é um cliente de protocolo puro - ele não guarda chats/contatos/hist�
 
 - **Sessão:** status, QR Code, start/stop/reconnect/logout, pairing code, limpeza de sessão e dados locais.
 - **Mensagens:** texto, mídia (upload ou URL), localização, contato, enquete (criar e ler votos), responder, encaminhar, reagir, editar, apagar, favoritar, fixar, marcar lida/não lida, baixar mídia, buscar mensagens.
-- **Conversas:** listar, detalhar, fixar/arquivar/silenciar, foto.
+- **Conversas:** listar, detalhar, fixar/arquivar, foto.
 - **Contatos:** listar, "sobre", foto, bloquear/desbloquear, resolver número → JID.
 - **Grupos:** criar/entrar, adicionar/remover/promover/rebaixar participantes, assunto/descrição, convite/revogação, configurações, foto.
 - **Canais:** listar (seguidos), criar, seguir/deixar de seguir.

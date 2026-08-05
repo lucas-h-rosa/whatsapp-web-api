@@ -105,36 +105,6 @@ const unarchiveChat = async (req, res, next) => {
     }
 };
 
-// POST /api/chats/:id/mute - "until" opcional define ate quando silenciar;
-// sem ele, silencia por 8 horas (padrao usado quando o WhatsApp nao recebe
-// uma data especifica).
-const muteChat = async (req, res, next) => {
-    try {
-        const client = await requireReadyClient(res);
-        if (!client) return;
-        const { id } = req.params;
-        const { until } = req.body;
-        const unmuteDate = until ? new Date(until) : new Date(Date.now() + 8 * 60 * 60 * 1000);
-        await client.chatModify({ mute: Math.floor(unmuteDate.getTime() / 1000) }, id);
-        return res.json({ status: 'success' });
-    } catch (err) {
-        return next(err);
-    }
-};
-
-// POST /api/chats/:id/unmute
-const unmuteChat = async (req, res, next) => {
-    try {
-        const client = await requireReadyClient(res);
-        if (!client) return;
-        const { id } = req.params;
-        await client.chatModify({ mute: null }, id);
-        return res.json({ status: 'success' });
-    } catch (err) {
-        return next(err);
-    }
-};
-
 // GET /api/chats/:id/picture
 const getChatPicture = async (req, res, next) => {
     try {
@@ -155,7 +125,5 @@ module.exports = {
     unpinChat,
     archiveChat,
     unarchiveChat,
-    muteChat,
-    unmuteChat,
     getChatPicture,
 };
