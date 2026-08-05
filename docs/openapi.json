@@ -874,50 +874,6 @@
             }
           }
         }
-      },
-      "delete": {
-        "summary": "Delete a chat",
-        "description": "Deletes the chat locally, the same as \"Delete chat\" in the app. There is no protocol-level \"delete for everyone\" for an entire chat, only per-message.",
-        "tags": [
-          "Chats"
-        ],
-        "security": [
-          {
-            "ApiKeyAuth": []
-          }
-        ],
-        "parameters": [
-          {
-            "name": "id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "OK",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/SuccessResponse"
-                }
-              }
-            }
-          },
-          "503": {
-            "description": "WhatsApp client is not ready.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
-          }
-        }
       }
     },
     "/api/chats/{id}/archive": {
