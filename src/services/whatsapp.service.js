@@ -129,11 +129,17 @@ class WhatsAppService extends EventEmitter {
         sock.ev.on('chats.update', (updates) => {
             for (const update of updates) {
                 if (!update.id) continue;
+                // "pinned" no protocolo e o timestamp de quando foi fixado (uint64,
+                // "0" = nao fixado), nao um booleano - e vem como string pra nao
+                // perder precisao (igual messageTimestamp). "=== 0" nunca bate com a
+                // string "0" que chega ao desfixar, entao unpin nunca limpava o
+                // estado - precisa de coercao numerica, nao comparacao estrita.
+                const pinned = update.pinned === undefined ? undefined : Number(update.pinned) > 0;
                 store.updateChatFields(update.id, {
                     name: update.name,
                     unreadCount: update.unreadCount,
                     archived: update.archived,
-                    pinned: update.pinned ? true : (update.pinned === 0 ? false : undefined),
+                    pinned,
                     muteEndTime: update.muteEndTime,
                 });
             }
