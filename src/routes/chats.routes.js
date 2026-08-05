@@ -14,5 +14,6 @@ router.post('/:id/unarchive', chats.unarchiveChat);
 router.post('/:id/mute', chats.muteChat);
 router.post('/:id/unmute', chats.unmuteChat);
 router.get('/:id/picture', chats.getChatPicture);
+router.delete('/:id', chats.deleteChat);
 
 module.exports = router;
