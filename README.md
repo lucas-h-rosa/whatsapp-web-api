@@ -298,6 +298,7 @@ Diferenças em relação a uma versão baseada em `whatsapp-web.js`, causadas pe
 - **Votar numa enquete programaticamente não está disponível** (`POST /api/messages/poll/vote` retorna `501`) - o Baileys não expõe isso publicamente na versão instalada; ler os votos de outras pessoas (`GET /api/messages/poll/{messageId}/votes`) funciona normalmente.
 - **Busca de canais públicos não está disponível** (`GET /api/channels/search` retorna `501`) pelo mesmo motivo.
 - **`/api/messages/typing` agora é por conversa de verdade** - antes só ligava/desligava a presença global da conta (bug da versão anterior); use `/api/presence` se a intenção é presença online/offline geral.
+- **Ações de chat inteiro (fixar/arquivar) dependem da sincronização de app-state da conta**, que em algumas contas pode ter lacunas de chave (erro `blocked on missing key to decode mutation` no log) - nesse caso o comando "funciona" do lado da API mas pode não propagar de forma confiável para o celular. Silenciar e apagar chat foram removidos desta API por depender do mesmo mecanismo.
 - **Destinatário por nome (não número/JID) é resolvido pelo nome do contato salvo/pushname**, com busca parcial (útil para nomes com emoji/decoração, ex.: contato salvo como "Amor🫶" é encontrado digitando só "Amor"). Se o nome digitado bater em mais de um contato e nenhum for exato, o envio falha com um erro listando os candidatos, em vez de escolher um "no escuro".
 
 ---

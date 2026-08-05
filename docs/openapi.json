@@ -26,7 +26,7 @@
     },
     {
       "name": "Chats",
-      "description": "Chat-level actions: pin, archive, mute"
+      "description": "Chat-level actions: pin, archive"
     },
     {
       "name": "Contacts",
