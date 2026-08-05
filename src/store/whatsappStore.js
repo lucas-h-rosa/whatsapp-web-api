@@ -210,14 +210,20 @@ function listContacts() {
 // resolveChatId em messages.controller.js) - chats individuais nao carregam
 // um nome proprio (o WhatsApp so preenche isso para grupos), entao o nome de
 // exibicao de uma pessoa sempre vem do contato, nao do chat.
-function findContactByNameOrNotify(query) {
+//
+// Combinacao parcial (LIKE) alem da exata porque nomes salvos costumam ter
+// emoji/decoracao (ex.: contato salvo como "Amor🫶", usuario digita so
+// "Amor") - resultados exatos vem primeiro; o chamador decide o que fazer
+// com mais de um resultado parcial (ver resolveChatId).
+function findContactsByNameQuery(query) {
     const normalized = String(query || '').trim().toLowerCase();
-    if (!normalized) return null;
+    if (!normalized) return [];
     return requireDb().prepare(`
-        SELECT * FROM contacts
-        WHERE lower(name) = ? OR lower(notify) = ?
-        LIMIT 1
-    `).get(normalized, normalized) || null;
+        SELECT *, (lower(name) = ? OR lower(notify) = ?) AS is_exact FROM contacts
+        WHERE lower(name) LIKE '%' || ? || '%' OR lower(notify) LIKE '%' || ? || '%'
+        ORDER BY is_exact DESC, name COLLATE NOCASE
+        LIMIT 10
+    `).all(normalized, normalized, normalized, normalized);
 }
 
 function getContact(jid) {
@@ -379,7 +385,7 @@ module.exports = {
     upsertContacts,
     listContacts,
     getContact,
-    findContactByNameOrNotify,
+    findContactsByNameQuery,
     saveMessage,
     getMessage,
     getChatMessages,
