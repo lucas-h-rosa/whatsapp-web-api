@@ -298,6 +298,7 @@ Differences compared to a `whatsapp-web.js`-based version, caused by Baileys bei
 - **Casting a poll vote programmatically is not available** (`POST /api/messages/poll/vote` returns `501`) - Baileys doesn't publicly expose this in the installed version; reading votes cast by others (`GET /api/messages/poll/{messageId}/votes`) works normally.
 - **Public channel search is not available** (`GET /api/channels/search` returns `501`) for the same reason.
 - **`/api/messages/typing` is now truly per-chat** - it used to only toggle the account's global presence (a bug in the previous version); use `/api/presence` if you want account-wide online/offline presence.
+- **A recipient given by name (not a number/JID) is resolved against the saved contact name/pushname**, with partial matching (handy for names with emoji/decoration, e.g. a contact saved as "Amor🫶" is found by typing just "Amor"). If the typed name matches more than one contact and none is an exact match, the send fails with an error listing the candidates instead of guessing.
 
 ---
 
