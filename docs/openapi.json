@@ -1,9 +1,9 @@
 {
   "openapi": "3.0.3",
   "info": {
-    "title": "WhatsApp Web.js API",
+    "title": "WhatsApp API",
     "version": "1.0.0",
-    "description": "REST + WebSocket API for WhatsApp automation built on top of whatsapp-web.js."
+    "description": "REST + WebSocket API for WhatsApp automation built on top of Baileys."
   },
   "servers": [
     {
@@ -385,7 +385,7 @@
     },
     "/api/channels/search": {
       "get": {
-        "summary": "Search public channels",
+        "summary": "Search public channels (currently unavailable - returns 501)",
         "tags": [
           "Channels"
         ],
@@ -456,10 +456,11 @@
               }
             }
           }
-        }
+        },
+        "description": "Public channel search is not exposed by the installed Baileys version - this endpoint always returns 501."
       },
       "post": {
-        "summary": "Search public channels",
+        "summary": "Search public channels (currently unavailable - returns 501)",
         "tags": [
           "Channels"
         ],
@@ -537,7 +538,8 @@
               }
             }
           }
-        }
+        },
+        "description": "Public channel search is not exposed by the installed Baileys version - this endpoint always returns 501."
       }
     },
     "/api/channels/{id}": {
@@ -4122,6 +4124,7 @@
               "schema": {
                 "type": "object",
                 "required": [
+                  "chatId",
                   "messageId"
                 ],
                 "properties": {
@@ -4130,6 +4133,10 @@
                   },
                   "everyone": {
                     "type": "boolean"
+                  },
+                  "chatId": {
+                    "type": "string",
+                    "description": "Chat JID (e.g. 5511999999999@s.whatsapp.net or id@g.us). Required because messages are only addressable together with the chat they belong to."
                   }
                 }
               }
@@ -4198,6 +4205,7 @@
               "schema": {
                 "type": "object",
                 "required": [
+                  "chatId",
                   "messageId",
                   "text"
                 ],
@@ -4207,6 +4215,10 @@
                   },
                   "text": {
                     "type": "string"
+                  },
+                  "chatId": {
+                    "type": "string",
+                    "description": "Chat JID (e.g. 5511999999999@s.whatsapp.net or id@g.us). Required because messages are only addressable together with the chat they belong to."
                   }
                 }
               }
@@ -4275,6 +4287,7 @@
               "schema": {
                 "type": "object",
                 "required": [
+                  "chatId",
                   "messageId",
                   "to"
                 ],
@@ -4284,6 +4297,10 @@
                   },
                   "to": {
                     "type": "string"
+                  },
+                  "chatId": {
+                    "type": "string",
+                    "description": "Chat JID (e.g. 5511999999999@s.whatsapp.net or id@g.us). Required because messages are only addressable together with the chat they belong to."
                   }
                 }
               }
@@ -4455,6 +4472,15 @@
             "schema": {
               "type": "string"
             }
+          },
+          {
+            "name": "chatId",
+            "in": "query",
+            "required": true,
+            "description": "Chat JID the message belongs to.",
+            "schema": {
+              "type": "string"
+            }
           }
         ],
         "responses": {
@@ -4525,6 +4551,15 @@
             "name": "id",
             "in": "path",
             "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "chatId",
+            "in": "query",
+            "required": true,
+            "description": "Chat JID the message belongs to.",
             "schema": {
               "type": "string"
             }
@@ -4650,6 +4685,7 @@
               "schema": {
                 "type": "object",
                 "required": [
+                  "chatId",
                   "messageId"
                 ],
                 "properties": {
@@ -4659,6 +4695,10 @@
                   "duration": {
                     "type": "integer",
                     "description": "Seconds the pin should last"
+                  },
+                  "chatId": {
+                    "type": "string",
+                    "description": "Chat JID (e.g. 5511999999999@s.whatsapp.net or id@g.us). Required because messages are only addressable together with the chat they belong to."
                   }
                 }
               }
@@ -4669,7 +4709,7 @@
     },
     "/api/messages/poll/vote": {
       "post": {
-        "summary": "Vote on a poll message",
+        "summary": "Vote on a poll message (currently unavailable - returns 501)",
         "tags": [
           "Messages"
         ],
@@ -4744,7 +4784,8 @@
               }
             }
           }
-        }
+        },
+        "description": "Baileys does not expose a public way to cast a poll vote programmatically in the installed version - this endpoint always returns 501. Use GET /api/messages/poll/{messageId}/votes to read votes cast by others."
       }
     },
     "/api/messages/poll/{messageId}/votes": {
@@ -4763,6 +4804,15 @@
             "name": "messageId",
             "in": "path",
             "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "chatId",
+            "in": "query",
+            "required": true,
+            "description": "Chat JID the poll message belongs to.",
             "schema": {
               "type": "string"
             }
@@ -4883,6 +4933,7 @@
               "schema": {
                 "type": "object",
                 "required": [
+                  "chatId",
                   "messageId",
                   "reaction"
                 ],
@@ -4892,6 +4943,10 @@
                   },
                   "reaction": {
                     "type": "string"
+                  },
+                  "chatId": {
+                    "type": "string",
+                    "description": "Chat JID (e.g. 5511999999999@s.whatsapp.net or id@g.us). Required because messages are only addressable together with the chat they belong to."
                   }
                 }
               }
@@ -4960,6 +5015,7 @@
               "schema": {
                 "type": "object",
                 "required": [
+                  "chatId",
                   "messageId"
                 ],
                 "properties": {
@@ -4970,7 +5026,8 @@
                     "type": "string"
                   },
                   "chatId": {
-                    "type": "string"
+                    "type": "string",
+                    "description": "Chat JID (e.g. 5511999999999@s.whatsapp.net or id@g.us). Required because messages are only addressable together with the chat they belong to."
                   },
                   "options": {
                     "type": "object"
@@ -5299,11 +5356,16 @@
               "schema": {
                 "type": "object",
                 "required": [
+                  "chatId",
                   "messageId"
                 ],
                 "properties": {
                   "messageId": {
                     "type": "string"
+                  },
+                  "chatId": {
+                    "type": "string",
+                    "description": "Chat JID (e.g. 5511999999999@s.whatsapp.net or id@g.us). Required because messages are only addressable together with the chat they belong to."
                   }
                 }
               }
@@ -5377,8 +5439,15 @@
                       "start",
                       "stop"
                     ]
+                  },
+                  "chatId": {
+                    "type": "string",
+                    "description": "Chat JID (e.g. 5511999999999@s.whatsapp.net or id@g.us). Required because messages are only addressable together with the chat they belong to."
                   }
-                }
+                },
+                "required": [
+                  "chatId"
+                ]
               }
             }
           }
@@ -5445,11 +5514,16 @@
               "schema": {
                 "type": "object",
                 "required": [
+                  "chatId",
                   "messageId"
                 ],
                 "properties": {
                   "messageId": {
                     "type": "string"
+                  },
+                  "chatId": {
+                    "type": "string",
+                    "description": "Chat JID (e.g. 5511999999999@s.whatsapp.net or id@g.us). Required because messages are only addressable together with the chat they belong to."
                   }
                 }
               }
@@ -5518,11 +5592,16 @@
               "schema": {
                 "type": "object",
                 "required": [
+                  "chatId",
                   "messageId"
                 ],
                 "properties": {
                   "messageId": {
                     "type": "string"
+                  },
+                  "chatId": {
+                    "type": "string",
+                    "description": "Chat JID (e.g. 5511999999999@s.whatsapp.net or id@g.us). Required because messages are only addressable together with the chat they belong to."
                   }
                 }
               }

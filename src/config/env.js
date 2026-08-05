@@ -42,13 +42,6 @@ const corsOriginsRaw = process.env.CORS_ORIGINS || '';
 const corsAllowAll = corsOriginsRaw.trim() === '*';
 const corsOrigins = corsAllowAll ? [] : toList(corsOriginsRaw);
 
-const puppeteerArgsRaw = process.env.PUPPETEER_ARGS || '';
-// sandbox desabilitado por padrao: necessario pra rodar o Chromium do Puppeteer
-// em containers/CI sem as permissões de um Chrome desktop comum
-const puppeteerArgs = puppeteerArgsRaw
-    ? toList(puppeteerArgsRaw)
-    : ['--no-sandbox', '--disable-setuid-sandbox'];
-
 const config = {
     port,
     allowedIps: toList(process.env.WHATSAPP_ALLOWED_IPS || ''),
@@ -60,22 +53,14 @@ const config = {
     sendDelayMs: toInt(process.env.SEND_DELAY_MS, 5000),
     sendTimeoutMs: toInt(process.env.SEND_TIMEOUT_MS, 20000),
     maxUploadBytes: toInt(process.env.FILE_UPLOAD_MAX_BYTES, 10 * 1024 * 1024),
-    sessionPath: process.env.WWEBJS_AUTH_PATH || path.resolve(process.cwd(), 'session'),
-    cachePath: process.env.WWEBJS_CACHE_PATH || path.resolve(process.cwd(), '.wwebjs_cache'),
-    // Pin manual de versao do WhatsApp Web: util quando o WhatsApp libera uma
-    // atualizacao que quebra a whatsapp-web.js antes dela ser corrigida (o
-    // sintoma classico e um erro de 1-2 caracteres tipo "r" ao enviar
-    // mensagem - ver src/controllers/messages.controller.js). Vazio por
-    // padrao, mantendo o comportamento normal (cache local + ultima versao).
-    webVersion: process.env.WEB_VERSION || '',
-    webVersionCacheUrl: process.env.WEB_VERSION_CACHE_URL || '',
-    puppeteer: {
-        headless: toBool(process.env.PUPPETEER_HEADLESS, true),
-        executablePath: process.env.PUPPETEER_EXECUTABLE_PATH || undefined,
-        args: puppeteerArgs,
-        timeout: 0,
-        defaultViewport: null,
-    },
+    // Credenciais do Baileys (chaves de sessao Signal, nao precisa mais de
+    // perfil de navegador nenhum - sem Puppeteer/Chromium nesta versao).
+    sessionPath: process.env.WHATSAPP_SESSION_PATH || path.resolve(process.cwd(), 'session'),
+    // Espelho local (SQLite) de chats/contatos/mensagens/rotulos - o Baileys
+    // fala o protocolo puro do WhatsApp e nao tem RPC de "me devolva todos os
+    // meus chats"; esses dados so existem porque a aplicacao os persiste
+    // conforme chegam via evento (ver src/store/whatsappStore.js).
+    dbPath: process.env.WHATSAPP_DB_PATH || path.resolve(process.cwd(), 'storage', 'whatsapp.db'),
 };
 
 module.exports = config;

@@ -1,28 +1,35 @@
 // Controller de conversas: listar, detalhar e acoes de organizacao (fixar,
 // arquivar, silenciar, foto).
+//
+// list/get vem da store local (ver src/store/whatsappStore.js) - o Baileys
+// nao tem um RPC de "me devolva todos os meus chats", so eventos push que a
+// aplicacao ja vem persistindo (chats.upsert/update, messaging-history.set).
 const { requireReadyClient } = require('../utils/client');
+const store = require('../store/whatsappStore');
 
-// Reduz o objeto Chat da lib aos campos que o dashboard/API realmente usam,
-// em vez de devolver a instancia inteira (que carrega metodos e referencias
-// internas do Puppeteer, nao serializaveis em JSON de forma segura).
-const serializeChat = (chat) => ({
-    id: chat.id?._serialized || null,
-    name: chat.name,
-    isGroup: chat.isGroup,
-    unreadCount: chat.unreadCount,
-    archived: chat.archived,
-    pinned: chat.pinned,
-    isMuted: !!chat.isMuted,
-    muteExpiration: chat.muteExpiration || null,
-    isReadOnly: chat.isReadOnly,
-});
+// Chats individuais nao tem nome proprio no protocolo do WhatsApp (isso so
+// existe para grupos, via subject) - o nome de exibicao de uma pessoa vem do
+// contato salvo/pushname dela, por isso o fallback abaixo.
+const serializeChat = (chat) => {
+    const contact = chat.is_group ? null : store.getContact(chat.jid);
+    return {
+        id: chat.jid,
+        name: chat.name || contact?.name || contact?.notify || null,
+        isGroup: !!chat.is_group,
+        unreadCount: chat.unread_count,
+        archived: !!chat.archived,
+        pinned: !!chat.pinned,
+        isMuted: !!chat.muted_until,
+        muteExpiration: chat.muted_until || null,
+    };
+};
 
 // GET /api/chats
 const listChats = async (req, res, next) => {
     try {
         const client = await requireReadyClient(res);
         if (!client) return;
-        const chats = await client.getChats();
+        const chats = store.listChats();
         return res.json({ status: 'success', chats: chats.map(serializeChat) });
     } catch (err) {
         return next(err);
@@ -35,7 +42,7 @@ const getChat = async (req, res, next) => {
         const client = await requireReadyClient(res);
         if (!client) return;
         const { id } = req.params;
-        const chat = await client.getChatById(id);
+        const chat = store.getChat(id);
         if (!chat) return res.status(404).json({ status: 'error', message: 'Chat not found.' });
         return res.json({ status: 'success', chat: serializeChat(chat) });
     } catch (err) {
@@ -49,7 +56,7 @@ const pinChat = async (req, res, next) => {
         const client = await requireReadyClient(res);
         if (!client) return;
         const { id } = req.params;
-        await client.pinChat(id);
+        await client.chatModify({ pin: true }, id);
         return res.json({ status: 'success' });
     } catch (err) {
         return next(err);
@@ -62,20 +69,22 @@ const unpinChat = async (req, res, next) => {
         const client = await requireReadyClient(res);
         if (!client) return;
         const { id } = req.params;
-        await client.unpinChat(id);
+        await client.chatModify({ pin: false }, id);
         return res.json({ status: 'success' });
     } catch (err) {
         return next(err);
     }
 };
 
-// POST /api/chats/:id/archive
+// POST /api/chats/:id/archive - chatModify pede as ultimas mensagens
+// conhecidas do chat (ver src/store/whatsappStore.js getLastMessageKeys).
 const archiveChat = async (req, res, next) => {
     try {
         const client = await requireReadyClient(res);
         if (!client) return;
         const { id } = req.params;
-        await client.archiveChat(id);
+        const lastMessages = store.getLastMessageKeys(id, 1);
+        await client.chatModify({ archive: true, lastMessages }, id);
         return res.json({ status: 'success' });
     } catch (err) {
         return next(err);
@@ -88,7 +97,8 @@ const unarchiveChat = async (req, res, next) => {
         const client = await requireReadyClient(res);
         if (!client) return;
         const { id } = req.params;
-        await client.unarchiveChat(id);
+        const lastMessages = store.getLastMessageKeys(id, 1);
+        await client.chatModify({ archive: false, lastMessages }, id);
         return res.json({ status: 'success' });
     } catch (err) {
         return next(err);
@@ -96,16 +106,17 @@ const unarchiveChat = async (req, res, next) => {
 };
 
 // POST /api/chats/:id/mute - "until" opcional define ate quando silenciar;
-// sem ele, a lib usa o padrao dela (silenciar indefinidamente).
+// sem ele, silencia por 8 horas (padrao usado quando o WhatsApp nao recebe
+// uma data especifica).
 const muteChat = async (req, res, next) => {
     try {
         const client = await requireReadyClient(res);
         if (!client) return;
         const { id } = req.params;
         const { until } = req.body;
-        const unmuteDate = until ? new Date(until) : undefined;
-        const result = await client.muteChat(id, unmuteDate);
-        return res.json({ status: 'success', result });
+        const unmuteDate = until ? new Date(until) : new Date(Date.now() + 8 * 60 * 60 * 1000);
+        await client.chatModify({ mute: Math.floor(unmuteDate.getTime() / 1000) }, id);
+        return res.json({ status: 'success' });
     } catch (err) {
         return next(err);
     }
@@ -117,8 +128,8 @@ const unmuteChat = async (req, res, next) => {
         const client = await requireReadyClient(res);
         if (!client) return;
         const { id } = req.params;
-        const result = await client.unmuteChat(id);
-        return res.json({ status: 'success', result });
+        await client.chatModify({ mute: null }, id);
+        return res.json({ status: 'success' });
     } catch (err) {
         return next(err);
     }
@@ -130,7 +141,7 @@ const getChatPicture = async (req, res, next) => {
         const client = await requireReadyClient(res);
         if (!client) return;
         const { id } = req.params;
-        const url = await client.getProfilePicUrl(id);
+        const url = await client.profilePictureUrl(id, 'image');
         return res.json({ status: 'success', url: url || null });
     } catch (err) {
         return next(err);

@@ -1,7 +1,7 @@
 {
     "name": "whatsapp-web-api",
     "version": "1.0.0",
-    "description": "Full-featured WhatsApp REST + WebSocket API built on top of whatsapp-web.js.",
+    "description": "Full-featured WhatsApp REST + WebSocket API built on top of Baileys.",
     "author": "Lucas Hochmann Rosa (https://github.com/lucas-h-rosa)",
     "license": "MIT",
     "main": "index.js",
@@ -13,30 +13,28 @@
         "url": "https://github.com/lucas-h-rosa/whatsapp-web-api.git"
     },
     "scripts": {
-        "start": "node index.js",
-        "postinstall": "patch-package"
+        "start": "node index.js"
     },
     "dependencies": {
+        "baileys": "^7.0.0-rc14",
+        "better-sqlite3": "^13.0.2",
         "chalk": "^4.1.2",
         "cors": "^2.8.6",
         "dotenv": "^16.6.1",
         "express": "^5.2.1",
         "express-fileupload": "^1.5.2",
         "ip-range-check": "^0.2.0",
+        "pino": "^10.3.1",
         "qrcode": "^1.5.4",
         "swagger-ui-express": "^5.0.0",
-        "whatsapp-web.js": "^1.34.6",
         "ws": "^8.19.0"
     },
     "keywords": [
         "whatsapp",
-        "whatsapp-web.js",
+        "baileys",
         "api",
         "express",
         "rest-api",
         "websocket"
-    ],
-    "devDependencies": {
-        "patch-package": "^8.0.1"
-    }
+    ]
 }

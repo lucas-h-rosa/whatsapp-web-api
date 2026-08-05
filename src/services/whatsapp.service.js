@@ -1,123 +1,261 @@
-// Camada que isola o restante da aplicacao da biblioteca whatsapp-web.js.
-// Mantem um unico `Client` por processo (o WhatsApp Web so permite uma sessao
-// por navegador autenticado) e reemite os eventos internos da lib como
-// eventos proprios, para que controllers e o WebSocket nunca importem
-// whatsapp-web.js diretamente.
+// Camada que isola o restante da aplicacao da biblioteca Baileys. Mantem um
+// unico socket por processo e reemite os eventos internos como eventos
+// proprios, para que controllers e o WebSocket nunca importem Baileys
+// diretamente.
+//
+// Baileys fala o protocolo nativo do WhatsApp (multi-device) direto por
+// WebSocket - nao abre navegador, nao depende de Puppeteer/Chromium. Isso
+// elimina a classe inteira de bugs que o whatsapp-web.js dava (erros opacos
+// de page.evaluate, loop de crash no EBUSY do Chromium no Windows etc.).
+//
+// Diferenca importante em relacao ao whatsapp-web.js: o Baileys e so um
+// cliente de protocolo, sem Store proprio. Chats/contatos/mensagens so
+// existem aqui porque os handlers abaixo persistem cada evento na store
+// local (ver src/store/whatsappStore.js).
 const { EventEmitter } = require('events');
 const fs = require('fs');
-const { Client, LocalAuth } = require('whatsapp-web.js');
+const pino = require('pino');
 const config = require('../config/env');
 const logger = require('../utils/logger');
+const store = require('../store/whatsappStore');
 
 const TAG = '[WhatsApp]';
+
+// Por padrao o Baileys loga em JSON bruto (nivel "info", incluindo o handshake
+// de conexao inteiro) direto no stdout - level "warn" mantem erros de verdade
+// visiveis sem esse ruido, deixando so o logger.js (PT-BR/colorido) no terminal.
+const baileysLogger = pino({ level: 'warn' });
+
+// Baileys e ESM puro ("type":"module" no package.json dele) - carregado via
+// import() dinamico dentro deste modulo CommonJS.
+let baileysModulePromise = null;
+function loadBaileys() {
+    if (!baileysModulePromise) {
+        baileysModulePromise = import('baileys');
+    }
+    return baileysModulePromise;
+}
+
+function wait(ms) {
+    return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+// Apagar a pasta de sessao no Windows pode esbarrar em EBUSY/EPERM se o
+// proprio processo ainda estiver liberando algum handle de arquivo - tenta
+// de novo com backoff em vez de deixar a excecao subir.
+async function removePathWithRetries(targetPath, { attempts = 4, initialDelayMs = 250 } = {}) {
+    let lastError = null;
+    for (let attempt = 1; attempt <= attempts; attempt += 1) {
+        try {
+            fs.rmSync(targetPath, { recursive: true, force: true });
+            return;
+        } catch (err) {
+            lastError = err;
+            if (!['EBUSY', 'ENOTEMPTY', 'EPERM'].includes(err.code || '') || attempt === attempts) {
+                break;
+            }
+            await wait(initialDelayMs * attempt);
+        }
+    }
+    if (lastError) {
+        logger.warn(TAG, `Falha ao remover ${targetPath} apos ${attempts} tentativas (ignorada): ${lastError.message}`);
+    }
+}
 
 class WhatsAppService extends EventEmitter {
     constructor(options) {
         super();
         this.options = options;
         this.client = null;
+        this.baileys = null;
         this.qrCode = null;
         this.authenticated = false;
         this.ready = false;
         this.lastState = 'DISCONNECTED';
         this.lastError = null;
+        this.reconnectTimer = null;
     }
 
-    // Cria um Client novo e registra os listeners. E chamado tanto na
-    // inicializacao quanto depois de qualquer logout/limpeza de sessao,
-    // porque um Client do whatsapp-web.js nao pode ser reaproveitado depois
-    // de destroy() - a unica forma de "reconectar do zero" e instanciar outro.
-    createClient() {
-        const clientOptions = {
-            authStrategy: new LocalAuth({ dataPath: this.options.sessionPath }),
-            puppeteer: this.options.puppeteer,
-        };
+    // Cria um socket novo e registra os listeners. Diferente do
+    // whatsapp-web.js, makeWASocket ja inicia a conexao sozinho (nao existe
+    // um .initialize() separado), e um socket "morto" nao pode ser
+    // reaproveitado - reconectar sempre significa criar outro.
+    async createClient() {
+        const baileys = await loadBaileys();
+        this.baileys = baileys;
+        const { makeWASocket, useMultiFileAuthState, fetchLatestBaileysVersion, DisconnectReason } = baileys;
 
-        // WEB_VERSION configurada: forca uma versao especifica do WhatsApp
-        // Web em vez da mais recente, buscando o HTML dela num arquivo
-        // remoto (por padrao, o acervo publico do wppconnect-team). E a
-        // mitigacao pratica para quando uma atualizacao do WhatsApp quebra
-        // a whatsapp-web.js antes de sair um patch da lib.
-        if (this.options.webVersion) {
-            clientOptions.webVersion = this.options.webVersion;
-            clientOptions.webVersionCache = {
-                type: 'remote',
-                remotePath: this.options.webVersionCacheUrl ||
-                    'https://raw.githubusercontent.com/wppconnect-team/wa-version/main/html/{version}.html',
-            };
+        fs.mkdirSync(this.options.sessionPath, { recursive: true });
+        const { state, saveCreds } = await useMultiFileAuthState(this.options.sessionPath);
+
+        let version;
+        try {
+            ({ version } = await fetchLatestBaileysVersion());
+        } catch (err) {
+            version = undefined;
         }
 
-        this.client = new Client(clientOptions);
+        const sock = makeWASocket({
+            auth: state,
+            version,
+            browser: ['WhatsApp Web API', 'Chrome', '1.0'],
+            printQRInTerminal: false,
+            syncFullHistory: false,
+            logger: baileysLogger,
+        });
+        this.client = sock;
+        this.saveCreds = saveCreds;
+        this.disconnectReason = DisconnectReason;
+
         this.registerEvents();
     }
 
     registerEvents() {
-        if (!this.client) return;
-        this.client.removeAllListeners();
+        const sock = this.client;
+        if (!sock) return;
 
-        this.client.on('qr', (qr) => {
+        sock.ev.on('creds.update', this.saveCreds);
+        sock.ev.on('connection.update', (update) => this.handleConnectionUpdate(update));
+
+        // --- espelhamento para a store local (ver justificativa no topo do arquivo) ---
+        sock.ev.on('messaging-history.set', ({ chats, contacts, messages }) => {
+            if (chats?.length) store.upsertChats(chats);
+            if (contacts?.length) store.upsertContacts(contacts);
+            for (const msg of messages || []) {
+                store.saveMessage(msg).catch((err) => logger.warn(TAG, `Falha ao gravar mensagem do historico (ignorada): ${err.message}`));
+            }
+        });
+        sock.ev.on('chats.upsert', (chats) => store.upsertChats(chats));
+        sock.ev.on('chats.update', (updates) => {
+            for (const update of updates) {
+                if (!update.id) continue;
+                store.updateChatFields(update.id, {
+                    name: update.name,
+                    unreadCount: update.unreadCount,
+                    archived: update.archived,
+                    pinned: update.pinned ? true : (update.pinned === 0 ? false : undefined),
+                    muteEndTime: update.muteEndTime,
+                });
+            }
+        });
+        sock.ev.on('chats.delete', (ids) => {
+            for (const id of ids) store.deleteChat(id);
+        });
+        sock.ev.on('contacts.upsert', (contacts) => store.upsertContacts(contacts));
+        sock.ev.on('contacts.update', (updates) => {
+            store.upsertContacts(updates.filter((c) => c.id));
+        });
+        sock.ev.on('messages.upsert', ({ messages }) => {
+            for (const msg of messages || []) {
+                store.saveMessage(msg).catch((err) => logger.warn(TAG, `Falha ao gravar mensagem (ignorada): ${err.message}`));
+            }
+        });
+        // Votos de enquete chegam como patches incrementais (pollUpdates) em
+        // cima da mensagem original de criacao da enquete - precisam ser
+        // acumulados na mensagem guardada para GET /api/messages/poll/:id/votes
+        // conseguir calcular o resultado agregado depois (ver messages.controller.js).
+        sock.ev.on('messages.update', (updates) => {
+            for (const { key, update } of updates) {
+                if (!update.pollUpdates || update.pollUpdates.length === 0) continue;
+                store.getMessage(key.remoteJid, key.id).then((existing) => {
+                    if (!existing) return;
+                    if (!existing.pollUpdates) existing.pollUpdates = [];
+                    for (const pollUpdate of update.pollUpdates) {
+                        this.baileys.updateMessageWithPollUpdate(existing, pollUpdate);
+                    }
+                    return store.saveMessage(existing);
+                }).catch((err) => logger.warn(TAG, `Falha ao atualizar votos de enquete (ignorada): ${err.message}`));
+            }
+        });
+        sock.ev.on('labels.edit', (label) => store.upsertLabel(label));
+        sock.ev.on('labels.association', ({ association, type }) => {
+            const present = type === 'add';
+            store.setLabelAssociation({
+                type: association.type,
+                chatJid: association.chatId,
+                messageId: association.messageId || '',
+                labelId: association.labelId,
+            }, present);
+        });
+    }
+
+    handleConnectionUpdate(update) {
+        const { connection, lastDisconnect, qr } = update;
+
+        if (qr) {
             this.qrCode = qr;
             this.lastError = null;
+            this.lastState = 'CONNECTING';
             logger.info(TAG, 'QR Code gerado.');
             this.emit('qr', qr);
-        });
+            this.emit('state', this.lastState);
+        }
 
-        this.client.on('authenticated', () => {
-            this.authenticated = true;
-            this.qrCode = null;
-            this.lastError = null;
-            logger.info(TAG, 'Autenticado.');
-            this.emit('authenticated');
-        });
+        if (connection === 'connecting') {
+            this.lastState = 'CONNECTING';
+            this.emit('state', this.lastState);
+        }
 
-        this.client.on('ready', async () => {
+        if (connection === 'open') {
             this.ready = true;
             this.authenticated = true;
             this.qrCode = null;
             this.lastError = null;
-            try {
-                this.lastState = await this.client.getState();
-            } catch (err) {
-                this.lastState = 'CONNECTED';
-            }
+            this.lastState = 'CONNECTED';
+            logger.info(TAG, 'Autenticado.');
             logger.info(TAG, 'Cliente pronto.');
+            this.emit('authenticated');
             this.emit('ready');
             this.emit('state', this.lastState);
-        });
+        }
 
-        this.client.on('disconnected', (reason) => {
+        if (connection === 'close') {
             this.ready = false;
             this.authenticated = false;
             this.qrCode = null;
             this.lastState = 'DISCONNECTED';
-            logger.warn(TAG, `Desconectado. Motivo: ${reason || 'nao informado'}.`);
-            this.emit('disconnected', reason);
-        });
 
-        this.client.on('auth_failure', (message) => {
-            this.lastError = message;
-            this.ready = false;
-            this.authenticated = false;
-            logger.error(TAG, `Falha de autenticacao: ${message}`);
-            this.emit('auth_failure', message);
-        });
+            const statusCode = lastDisconnect?.error?.output?.statusCode;
+            const isLoggedOut = statusCode === this.disconnectReason?.loggedOut;
+            const reason = lastDisconnect?.error?.message || `codigo ${statusCode || 'desconhecido'}`;
+            logger.warn(TAG, `Desconectado. Motivo: ${reason}${isLoggedOut ? ' (LOGOUT)' : ''}`);
+            this.emit('disconnected', isLoggedOut ? 'LOGOUT' : reason);
+            this.emit('state', this.lastState);
 
-        this.client.on('change_state', (state) => {
-            this.lastState = state;
-            logger.info(TAG, `Estado alterado para "${state}".`);
-            this.emit('state', state);
-        });
+            this.client = null;
 
-        this.client.on('loading_screen', (percent, message) => {
-            this.emit('loading', { percent, message });
-        });
+            if (isLoggedOut) {
+                // Sessao invalidada de vez (logout feito pelo celular, dispositivo
+                // removido etc.) - nao adianta tentar reconectar com as mesmas
+                // credenciais. Limpa a sessao e sobe um cliente novo, que ja
+                // gera um QR Code novo para reparear.
+                removePathWithRetries(this.options.sessionPath)
+                    .then(() => this.createClient())
+                    .catch((err) => logger.error(TAG, `Falha ao recriar cliente apos logout: ${err.message}`));
+            } else {
+                this.scheduleReconnect();
+            }
+        }
+    }
+
+    scheduleReconnect(delayMs = 3000) {
+        if (this.reconnectTimer) return;
+        this.reconnectTimer = setTimeout(() => {
+            this.reconnectTimer = null;
+            if (!this.client) {
+                this.createClient().catch((err) => logger.error(TAG, `Falha ao reconectar: ${err.message}`));
+            }
+        }, delayMs);
     }
 
     async init() {
         if (!this.client) {
-            this.createClient();
+            await this.createClient();
         }
-        await this.client.initialize();
+    }
+
+    async start() {
+        return this.init();
     }
 
     getClient() {
@@ -125,6 +263,17 @@ class WhatsAppService extends EventEmitter {
             throw new Error('WhatsApp client not initialized.');
         }
         return this.client;
+    }
+
+    // Da acesso ao modulo baileys ja carregado (funcoes soltas como
+    // downloadMediaMessage/getAggregateVotesInPollMessage/proto, que nao sao
+    // metodos do socket) sem cada controller precisar do seu proprio
+    // import() dinamico.
+    getBaileys() {
+        if (!this.baileys) {
+            throw new Error('WhatsApp client not initialized.');
+        }
+        return this.baileys;
     }
 
     isReady() {
@@ -136,12 +285,7 @@ class WhatsAppService extends EventEmitter {
     }
 
     async getState() {
-        if (!this.client) return null;
-        try {
-            return await this.client.getState();
-        } catch (err) {
-            return this.lastState;
-        }
+        return this.lastState;
     }
 
     getStatus() {
@@ -155,23 +299,45 @@ class WhatsAppService extends EventEmitter {
     }
 
     getInfo() {
-        if (!this.client || !this.client.info) return null;
-        const info = this.client.info;
+        const user = this.client?.user;
+        if (!user) return null;
+        const phone = String(user.id || '').split(/[:@]/)[0] || null;
         return {
-            wid: info.wid?._serialized,
-            pushname: info.pushname,
-            phone: info.wid?.user,
-            platform: info.platform,
+            wid: user.id || null,
+            pushname: user.name || user.notify || null,
+            phone,
+            platform: user.platform || null,
         };
     }
 
-    // logout() + destroy() sao best-effort: nos dois casos a limpeza de
-    // arquivos de sessao no disco (feita pela propria LocalAuth) pode
-    // colidir com o processo do Chromium ainda liberando os arquivos
-    // (comum no Windows, gera EBUSY/EPERM). Nao deixamos essas falhas
-    // interromperem o restart - o objetivo aqui e sempre voltar a um
-    // estado limpo e gerar um QR Code novo, mesmo que a limpeza do
-    // diretorio antigo nao tenha sido perfeita.
+    async destroySocket() {
+        if (this.reconnectTimer) {
+            clearTimeout(this.reconnectTimer);
+            this.reconnectTimer = null;
+        }
+        if (this.client) {
+            try {
+                this.client.ev.removeAllListeners();
+            } catch (err) {
+                // ignore
+            }
+            try {
+                await this.client.end(undefined);
+            } catch (err) {
+                // ignore
+            }
+        }
+        this.client = null;
+        this.qrCode = null;
+        this.authenticated = false;
+        this.ready = false;
+        this.lastState = 'DISCONNECTED';
+        this.lastError = null;
+    }
+
+    // POST /api/disconnect e /api/logout - encerra a sessao atual (tenta
+    // avisar o WhatsApp via logout()) e ja sobe um cliente novo, pronto para
+    // gerar um QR Code.
     async logoutAndRestart() {
         if (this.client) {
             try {
@@ -179,32 +345,16 @@ class WhatsAppService extends EventEmitter {
             } catch (err) {
                 logger.warn(TAG, `Falha ao encerrar sessao (ignorada): ${err.message}`);
             }
-            try {
-                await this.client.destroy();
-            } catch (err) {
-                // ignore
-            }
         }
-
-        this.client = null;
-        this.qrCode = null;
-        this.authenticated = false;
-        this.ready = false;
-        this.lastState = 'DISCONNECTED';
-        this.lastError = null;
-
-        if (this.options.sessionPath) {
-            try {
-                fs.rmSync(this.options.sessionPath, { recursive: true, force: true });
-            } catch (err) {
-                logger.warn(TAG, `Falha ao remover pasta de sessao (ignorada): ${err.message}`);
-            }
-        }
-
-        this.createClient();
-        await this.client.initialize();
+        await this.destroySocket();
+        await removePathWithRetries(this.options.sessionPath);
+        await this.createClient();
     }
 
+    // POST /api/clear-connections - alem do logout, apaga o espelho local
+    // (chats/contatos/mensagens/rotulos guardados na store): equivalente ao
+    // antigo "apagar cache" do whatsapp-web.js, so que aqui o "cache" e a
+    // propria store, ja que uma sessao nova torna esses dados obsoletos.
     async clearConnections() {
         if (this.client) {
             try {
@@ -212,84 +362,39 @@ class WhatsAppService extends EventEmitter {
             } catch (err) {
                 logger.warn(TAG, `Falha ao encerrar sessao (ignorada): ${err.message}`);
             }
-            try {
-                await this.client.destroy();
-            } catch (err) {
-                // ignore
-            }
         }
-
-        this.client = null;
-        this.qrCode = null;
-        this.authenticated = false;
-        this.ready = false;
-        this.lastState = 'DISCONNECTED';
-        this.lastError = null;
-
-        if (this.options.sessionPath) {
-            try {
-                fs.rmSync(this.options.sessionPath, { recursive: true, force: true });
-            } catch (err) {
-                logger.warn(TAG, `Falha ao remover pasta de sessao (ignorada): ${err.message}`);
-            }
+        await this.destroySocket();
+        await removePathWithRetries(this.options.sessionPath);
+        try {
+            store.clearAll();
+        } catch (err) {
+            logger.warn(TAG, `Falha ao limpar dados locais (ignorada): ${err.message}`);
         }
-        if (this.options.cachePath) {
-            try {
-                fs.rmSync(this.options.cachePath, { recursive: true, force: true });
-            } catch (err) {
-                logger.warn(TAG, `Falha ao remover cache (ignorada): ${err.message}`);
-            }
-        }
-
-        this.createClient();
-        await this.client.initialize();
+        await this.createClient();
     }
 
     async stop({ clearSession = false } = {}) {
-        if (this.client) {
-            try {
-                await this.client.destroy();
-            } catch (err) {
-                // ignore
-            }
-        }
+        await this.destroySocket();
         if (clearSession) {
-            if (this.options.sessionPath) {
-                fs.rmSync(this.options.sessionPath, { recursive: true, force: true });
-            }
-            if (this.options.cachePath) {
-                fs.rmSync(this.options.cachePath, { recursive: true, force: true });
+            await removePathWithRetries(this.options.sessionPath);
+            try {
+                store.clearAll();
+            } catch (err) {
+                logger.warn(TAG, `Falha ao limpar dados locais (ignorada): ${err.message}`);
             }
         }
-        this.client = null;
-        this.qrCode = null;
-        this.authenticated = false;
-        this.ready = false;
-        this.lastState = 'DISCONNECTED';
-        this.lastError = null;
     }
 
-    async start() {
-        if (!this.client) {
-            this.createClient();
-        }
-        await this.client.initialize();
-    }
-
+    // POST /api/reconnect - tenta restabelecer a conexao sem apagar a sessao
+    // salva. Baileys nao tem um metodo "resetState"/"initialize" separado
+    // como o whatsapp-web.js - reconectar e simplesmente criar um socket novo
+    // reaproveitando os mesmos arquivos de credenciais.
     async reconnect() {
-        if (!this.client) {
-            this.createClient();
-        }
-        try {
-            await this.client.resetState();
-        } catch (err) {
-            // ignore
-        }
-        await this.client.initialize();
+        await this.destroySocket();
+        await this.createClient();
     }
 }
 
-// instancia unica compartilhada por toda a aplicacao (controllers, WebSocket, server.js)
 const whatsappService = new WhatsAppService(config);
 
 module.exports = {

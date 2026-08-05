@@ -1,10 +1,11 @@
-const { MessageMedia } = require('whatsapp-web.js');
 const { normalizePhoneNumber } = require('../utils/phone');
 const { requireReadyClient } = require('../utils/client');
-const { saveFile, removeFile } = require('../utils/files');
 
 // Controller de grupos: criar/entrar, gerenciar participantes, assunto,
-// descricao, convite e configuracoes.
+// descricao, convite e configuracoes. Ao contrario de chats/contatos,
+// metadados de grupo (participantes, assunto, descricao) sao consultados ao
+// vivo via groupMetadata()/groupFetchAllParticipating() - o WhatsApp tem um
+// RPC de verdade para isso, entao nao depende da store local.
 
 const toIdList = (value) => {
     if (!value) return [];
@@ -16,23 +17,24 @@ const toIdList = (value) => {
 const toParticipantIds = (list) =>
     toIdList(list)
         .map((p) => {
-            if (p.endsWith('@c.us') || p.endsWith('@g.us')) return p;
+            if (p.endsWith('@s.whatsapp.net') || p.endsWith('@g.us')) return p;
             const number = normalizePhoneNumber(p);
-            return number ? `${number}@c.us` : null;
+            return number ? `${number}@s.whatsapp.net` : null;
         })
         .filter(Boolean);
 
-// Confere que o chat existe e e mesmo um grupo antes de qualquer operacao
-// especifica de grupo (adicionar participante, mudar assunto etc.) -
-// evita que essas rotas sejam usadas por engano num chat individual.
-const requireGroup = async (client, id) => {
-    const chat = await client.getChatById(id);
-    if (!chat || !chat.isGroup) {
+// Confere que o JID existe e e mesmo um grupo antes de qualquer operacao
+// especifica (adicionar participante, mudar assunto etc.) - groupMetadata
+// rejeita para um JID que nao e grupo, entao so precisamos traduzir isso
+// para um 404 consistente com o resto da API.
+const requireGroupMetadata = async (client, id) => {
+    try {
+        return await client.groupMetadata(id);
+    } catch (err) {
         const error = new Error('Group not found.');
         error.status = 404;
         throw error;
     }
-    return chat;
 };
 
 // POST /api/groups/create
@@ -43,7 +45,7 @@ const createGroup = async (req, res, next) => {
         const { title, participants } = req.body;
         if (!title) return res.status(400).json({ status: 'error', message: 'title is required.' });
         const ids = toParticipantIds(participants);
-        const result = await client.createGroup(title, ids);
+        const result = await client.groupCreate(title, ids);
         return res.json({ status: 'success', result });
     } catch (err) {
         return next(err);
@@ -58,8 +60,8 @@ const addParticipants = async (req, res, next) => {
         const { id } = req.params;
         const ids = toParticipantIds(req.body.participants);
         if (ids.length === 0) return res.status(400).json({ status: 'error', message: 'participants is required.' });
-        const group = await requireGroup(client, id);
-        const result = await group.addParticipants(ids);
+        await requireGroupMetadata(client, id);
+        const result = await client.groupParticipantsUpdate(id, ids, 'add');
         return res.json({ status: 'success', result });
     } catch (err) {
         return next(err);
@@ -74,8 +76,8 @@ const removeParticipants = async (req, res, next) => {
         const { id } = req.params;
         const ids = toParticipantIds(req.body.participants);
         if (ids.length === 0) return res.status(400).json({ status: 'error', message: 'participants is required.' });
-        const group = await requireGroup(client, id);
-        const result = await group.removeParticipants(ids);
+        await requireGroupMetadata(client, id);
+        const result = await client.groupParticipantsUpdate(id, ids, 'remove');
         return res.json({ status: 'success', result });
     } catch (err) {
         return next(err);
@@ -90,8 +92,8 @@ const promoteParticipants = async (req, res, next) => {
         const { id } = req.params;
         const ids = toParticipantIds(req.body.participants);
         if (ids.length === 0) return res.status(400).json({ status: 'error', message: 'participants is required.' });
-        const group = await requireGroup(client, id);
-        const result = await group.promoteParticipants(ids);
+        await requireGroupMetadata(client, id);
+        const result = await client.groupParticipantsUpdate(id, ids, 'promote');
         return res.json({ status: 'success', result });
     } catch (err) {
         return next(err);
@@ -106,8 +108,8 @@ const demoteParticipants = async (req, res, next) => {
         const { id } = req.params;
         const ids = toParticipantIds(req.body.participants);
         if (ids.length === 0) return res.status(400).json({ status: 'error', message: 'participants is required.' });
-        const group = await requireGroup(client, id);
-        const result = await group.demoteParticipants(ids);
+        await requireGroupMetadata(client, id);
+        const result = await client.groupParticipantsUpdate(id, ids, 'demote');
         return res.json({ status: 'success', result });
     } catch (err) {
         return next(err);
@@ -122,9 +124,9 @@ const setSubject = async (req, res, next) => {
         const { id } = req.params;
         const { title } = req.body;
         if (!title) return res.status(400).json({ status: 'error', message: 'title is required.' });
-        const group = await requireGroup(client, id);
-        const ok = await group.setSubject(title);
-        return res.json({ status: ok ? 'success' : 'error' });
+        await requireGroupMetadata(client, id);
+        await client.groupUpdateSubject(id, title);
+        return res.json({ status: 'success' });
     } catch (err) {
         return next(err);
     }
@@ -137,9 +139,9 @@ const setDescription = async (req, res, next) => {
         if (!client) return;
         const { id } = req.params;
         const { text } = req.body;
-        const group = await requireGroup(client, id);
-        const ok = await group.setDescription(text || '');
-        return res.json({ status: ok ? 'success' : 'error' });
+        await requireGroupMetadata(client, id);
+        await client.groupUpdateDescription(id, text || '');
+        return res.json({ status: 'success' });
     } catch (err) {
         return next(err);
     }
@@ -151,8 +153,8 @@ const getInvite = async (req, res, next) => {
         const client = await requireReadyClient(res);
         if (!client) return;
         const { id } = req.params;
-        const group = await requireGroup(client, id);
-        const code = await group.getInviteCode();
+        await requireGroupMetadata(client, id);
+        const code = await client.groupInviteCode(id);
         return res.json({ status: 'success', inviteCode: code, link: `https://chat.whatsapp.com/${code}` });
     } catch (err) {
         return next(err);
@@ -166,9 +168,9 @@ const revokeInvite = async (req, res, next) => {
         const client = await requireReadyClient(res);
         if (!client) return;
         const { id } = req.params;
-        const group = await requireGroup(client, id);
-        await group.revokeInvite();
-        return res.json({ status: 'success' });
+        await requireGroupMetadata(client, id);
+        const code = await client.groupRevokeInvite(id);
+        return res.json({ status: 'success', inviteCode: code, link: `https://chat.whatsapp.com/${code}` });
     } catch (err) {
         return next(err);
     }
@@ -181,8 +183,8 @@ const joinByCode = async (req, res, next) => {
         if (!client) return;
         const { code } = req.params;
         if (!code) return res.status(400).json({ status: 'error', message: 'code is required.' });
-        const groupId = await client.acceptInvite(code);
-        return res.json({ status: 'success', groupId });
+        const groupId = await client.groupAcceptInvite(code);
+        return res.json({ status: 'success', groupId: groupId || null });
     } catch (err) {
         return next(err);
     }
@@ -196,18 +198,17 @@ const configureGroup = async (req, res, next) => {
         if (!client) return;
         const { id } = req.params;
         const { addMembersAdminsOnly, messagesAdminsOnly, infoAdminsOnly } = req.body;
-        const group = await requireGroup(client, id);
-        const results = {};
+        await requireGroupMetadata(client, id);
         if (addMembersAdminsOnly !== undefined) {
-            results.addMembersAdminsOnly = await group.setAddMembersAdminsOnly(!!addMembersAdminsOnly);
+            await client.groupMemberAddMode(id, addMembersAdminsOnly ? 'admin_add' : 'all_member_add');
         }
         if (messagesAdminsOnly !== undefined) {
-            results.messagesAdminsOnly = await group.setMessagesAdminsOnly(!!messagesAdminsOnly);
+            await client.groupSettingUpdate(id, messagesAdminsOnly ? 'announcement' : 'not_announcement');
         }
         if (infoAdminsOnly !== undefined) {
-            results.infoAdminsOnly = await group.setInfoAdminsOnly(!!infoAdminsOnly);
+            await client.groupSettingUpdate(id, infoAdminsOnly ? 'locked' : 'unlocked');
         }
-        return res.json({ status: 'success', results });
+        return res.json({ status: 'success' });
     } catch (err) {
         return next(err);
     }
@@ -219,8 +220,8 @@ const leaveGroup = async (req, res, next) => {
         const client = await requireReadyClient(res);
         if (!client) return;
         const { id } = req.params;
-        const group = await requireGroup(client, id);
-        await group.leave();
+        await requireGroupMetadata(client, id);
+        await client.groupLeave(id);
         return res.json({ status: 'success' });
     } catch (err) {
         return next(err);
@@ -233,8 +234,8 @@ const getParticipants = async (req, res, next) => {
         const client = await requireReadyClient(res);
         if (!client) return;
         const { id } = req.params;
-        const group = await requireGroup(client, id);
-        return res.json({ status: 'success', participants: group.participants || [] });
+        const metadata = await requireGroupMetadata(client, id);
+        return res.json({ status: 'success', participants: metadata.participants || [] });
     } catch (err) {
         return next(err);
     }
@@ -246,7 +247,7 @@ const getGroupPicture = async (req, res, next) => {
         const client = await requireReadyClient(res);
         if (!client) return;
         const { id } = req.params;
-        const url = await client.getProfilePicUrl(id);
+        const url = await client.profilePictureUrl(id, 'image');
         return res.json({ status: 'success', url: url || null });
     } catch (err) {
         return next(err);
@@ -259,24 +260,13 @@ const setGroupPicture = async (req, res, next) => {
         const client = await requireReadyClient(res);
         if (!client) return;
         const { id } = req.params;
-        const group = await requireGroup(client, id);
+        await requireGroupMetadata(client, id);
         if (!req.files?.file && !req.body?.mediaUrl) {
             return res.status(400).json({ status: 'error', message: 'file or mediaUrl is required.' });
         }
-
-        let media = null;
-        if (req.files?.file) {
-            const filePath = await saveFile(req.files.file);
-            try {
-                media = MessageMedia.fromFilePath(filePath);
-            } finally {
-                await removeFile(filePath);
-            }
-        } else if (req.body?.mediaUrl) {
-            media = await MessageMedia.fromUrl(String(req.body.mediaUrl));
-        }
-        const ok = await group.setPicture(media);
-        return res.json({ status: ok ? 'success' : 'error' });
+        const upload = req.files?.file ? req.files.file.data : { url: String(req.body.mediaUrl) };
+        await client.updateProfilePicture(id, upload);
+        return res.json({ status: 'success' });
     } catch (err) {
         return next(err);
     }
@@ -288,9 +278,9 @@ const removeGroupPicture = async (req, res, next) => {
         const client = await requireReadyClient(res);
         if (!client) return;
         const { id } = req.params;
-        const group = await requireGroup(client, id);
-        const ok = await group.deletePicture();
-        return res.json({ status: ok ? 'success' : 'error' });
+        await requireGroupMetadata(client, id);
+        await client.removeProfilePicture(id);
+        return res.json({ status: 'success' });
     } catch (err) {
         return next(err);
     }

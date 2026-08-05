@@ -1,18 +1,18 @@
+// Controller de contatos: listar, consultar detalhes/foto/"sobre",
+// bloquear/desbloquear e resolver numero de telefone -> JID do WhatsApp.
+//
+// list/get vem da store local (ver src/store/whatsappStore.js) - assim como
+// chats, o Baileys nao tem um RPC de "me devolva todos os meus contatos", so
+// eventos push (contacts.upsert/update) que a aplicacao ja vem persistindo.
 const { normalizePhoneNumber } = require('../utils/phone');
 const { requireReadyClient } = require('../utils/client');
-
-// Controller de contatos: listar, consultar detalhes/foto/"sobre",
-// bloquear/desbloquear e resolver numero de telefone -> id do WhatsApp.
+const store = require('../store/whatsappStore');
 
 const serializeContact = (contact) => ({
-    id: contact.id?._serialized || contact.id || null,
-    number: contact.number,
+    id: contact.jid,
     name: contact.name,
-    pushname: contact.pushname,
-    shortName: contact.shortName,
-    isBusiness: contact.isBusiness,
-    isEnterprise: contact.isEnterprise,
-    isMyContact: contact.isMyContact,
+    notify: contact.notify,
+    isBusiness: !!contact.is_business,
 });
 
 // GET /api/contacts
@@ -20,7 +20,7 @@ const listContacts = async (req, res, next) => {
     try {
         const client = await requireReadyClient(res);
         if (!client) return;
-        const contacts = await client.getContacts();
+        const contacts = store.listContacts();
         return res.json({ status: 'success', contacts: contacts.map(serializeContact) });
     } catch (err) {
         return next(err);
@@ -33,7 +33,7 @@ const getContact = async (req, res, next) => {
         const client = await requireReadyClient(res);
         if (!client) return;
         const { id } = req.params;
-        const contact = await client.getContactById(id);
+        const contact = store.getContact(id);
         if (!contact) return res.status(404).json({ status: 'error', message: 'Contact not found.' });
         return res.json({ status: 'success', contact: serializeContact(contact) });
     } catch (err) {
@@ -47,7 +47,7 @@ const getContactPicture = async (req, res, next) => {
         const client = await requireReadyClient(res);
         if (!client) return;
         const { id } = req.params;
-        const url = await client.getProfilePicUrl(id);
+        const url = await client.profilePictureUrl(id, 'image');
         return res.json({ status: 'success', url: url || null });
     } catch (err) {
         return next(err);
@@ -55,16 +55,16 @@ const getContactPicture = async (req, res, next) => {
 };
 
 // GET /api/contacts/number/:number - util antes de enviar mensagem: confirma
-// se o numero tem WhatsApp e devolve o id de chat correspondente.
+// se o numero tem WhatsApp e devolve o JID correspondente.
 const getIdByNumber = async (req, res, next) => {
     try {
         const client = await requireReadyClient(res);
         if (!client) return;
         const { number } = req.params;
         const normalized = normalizePhoneNumber(number);
-        const result = await client.getNumberId(normalized);
-        if (!result) return res.status(404).json({ status: 'error', message: 'Number is not registered on WhatsApp.' });
-        return res.json({ status: 'success', contactId: result._serialized, server: result.server, user: result.user });
+        const [result] = (await client.onWhatsApp(normalized)) || [];
+        if (!result || !result.exists) return res.status(404).json({ status: 'error', message: 'Number is not registered on WhatsApp.' });
+        return res.json({ status: 'success', contactId: result.jid });
     } catch (err) {
         return next(err);
     }
@@ -75,8 +75,9 @@ const getBlockedContacts = async (req, res, next) => {
     try {
         const client = await requireReadyClient(res);
         if (!client) return;
-        const blockedList = await client.getBlockedContacts();
-        return res.json({ status: 'success', contacts: blockedList.map(serializeContact) });
+        const blockedJids = (await client.fetchBlocklist()).filter(Boolean);
+        const contacts = blockedJids.map((jid) => store.getContact(jid) || { jid, name: null, notify: null, is_business: 0 });
+        return res.json({ status: 'success', contacts: contacts.map(serializeContact) });
     } catch (err) {
         return next(err);
     }
@@ -88,8 +89,8 @@ const getContactAbout = async (req, res, next) => {
         const client = await requireReadyClient(res);
         if (!client) return;
         const { id } = req.params;
-        const about = await client.getContactById(id).then((c) => c?.getAbout());
-        return res.json({ status: 'success', about: about || null });
+        const [result] = (await client.fetchStatus(id)) || [];
+        return res.json({ status: 'success', about: result?.status?.status || null });
     } catch (err) {
         return next(err);
     }
@@ -101,9 +102,7 @@ const blockContact = async (req, res, next) => {
         const client = await requireReadyClient(res);
         if (!client) return;
         const { id } = req.params;
-        const contact = await client.getContactById(id);
-        if (!contact) return res.status(404).json({ status: 'error', message: 'Contact not found.' });
-        await contact.block();
+        await client.updateBlockStatus(id, 'block');
         return res.json({ status: 'success' });
     } catch (err) {
         return next(err);
@@ -116,9 +115,7 @@ const unblockContact = async (req, res, next) => {
         const client = await requireReadyClient(res);
         if (!client) return;
         const { id } = req.params;
-        const contact = await client.getContactById(id);
-        if (!contact) return res.status(404).json({ status: 'error', message: 'Contact not found.' });
-        await contact.unblock();
+        await client.updateBlockStatus(id, 'unblock');
         return res.json({ status: 'success' });
     } catch (err) {
         return next(err);
