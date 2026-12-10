@@ -328,6 +328,7 @@ Este projeto usa uma biblioteca não-oficial (Baileys) que automatiza o WhatsApp
 - Repositório: <https://github.com/lucas-h-rosa/whatsapp-web-api>
 - GitHub: <https://github.com/lucas-h-rosa>
 - LinkedIn: <https://www.linkedin.com/in/lucas-hochmann-rosa>
+- E-mail: contato.lucashrosa@gmail.com
 
 ---
 
