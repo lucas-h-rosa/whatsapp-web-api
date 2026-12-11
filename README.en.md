@@ -24,7 +24,7 @@
 
 ---
 
-## ⚡ Quick start
+## ⚡ Quick Start
 
 ```bash
 git clone https://github.com/lucas-h-rosa/whatsapp-web-api.git
@@ -67,21 +67,21 @@ Two features are not available in this version because the library doesn't expos
 
 ## 🧭 Table of Contents
 
-- [Architecture](#-architecture)
-- [Module Map](#-module-map)
+- [Architecture](#️-architecture)
+- [Module Map](#️-module-map)
 - [Tech Stack](#-tech-stack)
 - [Project Ground Rules](#-project-ground-rules)
-- [Requirements](#-requirements)
+- [Requirements](#️-requirements)
 - [Installation](#-installation)
-- [Environment Configuration](#-environment-configuration)
-- [Usage](#-usage)
+- [Environment Variables](#-environment-variables)
+- [Usage](#️-usage)
 - [Main Endpoints](#-main-endpoints)
 - [API Authentication](#-api-authentication)
 - [Test Dashboard](#-test-dashboard)
 - [Known Limitations](#-known-limitations)
 - [When It Stops Working](#-when-it-stops-working)
-- [Disclaimer](#-disclaimer)
-- [Author](#-author)
+- [Disclaimer](#️-disclaimer)
+- [Author](#‍-author)
 - [License](#-license)
 
 ---
@@ -210,7 +210,7 @@ On both, `better-sqlite3` (used by the local store) installs a prebuilt native b
 
 ---
 
-## 🔐 Environment Configuration
+## 🔐 Environment Variables
 
 Create `.env` based on `.env.example`:
 

@@ -24,7 +24,7 @@
 
 ---
 
-## ⚡ Início
+## ⚡ Início Rápido
 
 ```bash
 git clone https://github.com/lucas-h-rosa/whatsapp-web-api.git
@@ -67,21 +67,21 @@ Duas funcionalidades não estão disponíveis nesta versão porque a biblioteca 
 
 ## 🧭 Sumário
 
-- [Arquitetura](#-arquitetura)
-- [Mapa dos Módulos](#-mapa-dos-módulos)
+- [Arquitetura](#️-arquitetura)
+- [Mapa dos Módulos](#️-mapa-dos-módulos)
 - [Tecnologias](#-tecnologias)
-- [Regras da construção do projeto](#-regras-da-construção-do-projeto)
-- [Requisitos](#-requisitos)
+- [Regras de construção do projeto](#-regras-de-construção-do-projeto)
+- [Requisitos](#️-requisitos)
 - [Instalação](#-instalação)
 - [Variáveis de Ambiente](#-variáveis-de-ambiente)
-- [Execução](#-execução)
+- [Execução](#️-execução)
 - [Endpoints Principais](#-endpoints-principais)
 - [Autenticação da API](#-autenticação-da-api)
-- [Dashboard de Testes](#-dashboard-de-testes)
+- [Dashboard de Testes](#️-dashboard-de-testes)
 - [Limitações conhecidas](#-limitações-conhecidas)
 - [Quando parar de funcionar](#-quando-parar-de-funcionar)
-- [Avisos](#-avisos)
-- [Autor](#-autor)
+- [Avisos](#️-avisos)
+- [Autor](#‍-autor)
 - [Licença](#-licença)
 
 ---
@@ -168,7 +168,7 @@ whatsapp-web-api/
 
 ---
 
-## 📐 Regras da construção do projeto
+## 📐 Regras de construção do projeto
 
 - Identificadores, rotas, corpo de requisição/resposta e mensagens de log ficam em inglês.
 - Comentários no código ficam em português, reservados para decisões não óbvias - o "porquê", não o "o quê".
