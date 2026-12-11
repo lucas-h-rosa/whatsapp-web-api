@@ -1,0 +1,18 @@
+{
+  "$schema": "https://raw.githubusercontent.com/lucas-h-rosa/portfolio-web/main/docs/portfolio.schema.json",
+  "name": "WhatsApp API",
+  "group": "Integração",
+  "tagline": "API REST e WebSocket para controlar uma sessão do WhatsApp via HTTP, com Swagger e dashboard de testes.",
+  "problem": "Automatizar mensagens, conversas, grupos e contatos sem abrir um navegador.",
+  "solution": "Servidor Node.js sobre o protocolo multi-device nativo (Baileys), com eventos persistidos em SQLite.",
+  "detail": "Documentação OpenAPI completa em /docs. Depende de uma biblioteca não oficial, com limitações documentadas.",
+  "stack": [
+    "Node.js",
+    "Baileys",
+    "SQLite",
+    "OpenAPI"
+  ],
+  "order": 5,
+  "image": "docs/cover.webp",
+  "imageAlt": "Painel da WhatsApp API com formulário de envio de mensagem e cartão de status da conexão."
+}
